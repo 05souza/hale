@@ -194,32 +194,32 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
         {/* Resumo Rápido de Planilha (KPI Bar) */}
         <div className="bg-white rounded-xl p-2.5 sm:p-3 border border-[#DAC1C2]/30 shadow-xs grid grid-cols-3 gap-1.5 sm:gap-2 text-center text-xs">
-          <div className="bg-[#FFF0F2]/60 rounded-lg p-1.5 sm:p-2 border border-[#DAC1C2]/20 min-w-0 overflow-hidden">
-            <span className="text-[10px] sm:text-[11px] text-[#544244] block mb-0.5 truncate">Total Estoque</span>
-            <span className="font-bold text-[#98434F] text-xs sm:text-sm md:text-base leading-tight block font-mono truncate">
+          <div className="bg-[#FFF0F2]/60 rounded-lg p-1.5 sm:p-2 border border-[#DAC1C2]/20 flex flex-col justify-between">
+            <span className="text-[10px] sm:text-[11px] text-[#544244] block mb-0.5">Total Estoque</span>
+            <span className="font-bold text-[#98434F] text-[11px] sm:text-sm md:text-base leading-tight block font-mono">
               {formatBRL(totalStockValue)}
             </span>
-            <span className="text-[9px] sm:text-[10px] text-[#006B5F] font-semibold block truncate">
+            <span className="text-[9px] sm:text-[10px] text-[#006B5F] font-semibold block mt-0.5">
               {ingredients.length} itens
             </span>
           </div>
 
-          <div className="bg-[#FFF0F2]/60 rounded-lg p-1.5 sm:p-2 border border-[#DAC1C2]/20 min-w-0 overflow-hidden">
-            <span className="text-[10px] sm:text-[11px] text-[#544244] block mb-0.5 truncate">Média Geral</span>
-            <span className="font-bold text-[#22191B] text-xs sm:text-sm md:text-base leading-tight block font-mono truncate">
+          <div className="bg-[#FFF0F2]/60 rounded-lg p-1.5 sm:p-2 border border-[#DAC1C2]/20 flex flex-col justify-between">
+            <span className="text-[10px] sm:text-[11px] text-[#544244] block mb-0.5">Média Geral</span>
+            <span className="font-bold text-[#22191B] text-[11px] sm:text-sm md:text-base leading-tight block font-mono">
               R$ {averageCostPerGram.toFixed(3).replace('.', ',')}/g
             </span>
-            <span className="text-[9px] sm:text-[10px] text-[#544244] font-medium block truncate">ponderada</span>
+            <span className="text-[9px] sm:text-[10px] text-[#544244] font-medium block mt-0.5">ponderada</span>
           </div>
 
-          <div className="bg-[#FFF0F2]/60 rounded-lg p-1.5 sm:p-2 border border-[#DAC1C2]/20 min-w-0 overflow-hidden">
-            <span className="text-[10px] sm:text-[11px] text-[#544244] block mb-0.5 truncate">Status Crítico</span>
-            <span className="font-bold text-[#8E4B49] text-xs sm:text-sm md:text-base leading-tight block truncate">
+          <div className="bg-[#FFF0F2]/60 rounded-lg p-1.5 sm:p-2 border border-[#DAC1C2]/20 flex flex-col justify-between">
+            <span className="text-[10px] sm:text-[11px] text-[#544244] block mb-0.5">Status Crítico</span>
+            <span className="font-bold text-[#8E4B49] text-[11px] sm:text-sm md:text-base leading-tight block">
               {criticalCount} Reposição
             </span>
-            <span className="text-[9px] sm:text-[10px] text-[#8E4B49] font-medium flex items-center justify-center gap-0.5 mt-0.5 truncate">
+            <span className="text-[9px] sm:text-[10px] text-[#8E4B49] font-medium flex items-center justify-center gap-0.5 mt-0.5">
               <span className="w-1.5 h-1.5 rounded-full bg-[#E79692] animate-pulse shrink-0"></span>
-              <span className="truncate">Urgente</span>
+              <span>Urgente</span>
             </span>
           </div>
         </div>
@@ -349,25 +349,33 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       {/* MAIN INVENTORY LIST: TABULAR SPREADSHEET OR CARDS */}
       {viewStyle === 'sheet' ? (
         <div className="bg-white border border-[#DAC1C2]/30 rounded-xl overflow-hidden shadow-xs">
-          {/* Header da Planilha */}
-          <div className="bg-[#F5E4E7]/60 border-b border-[#DAC1C2]/30 grid grid-cols-12 text-[10px] sm:text-[11px] font-bold text-[#544244] px-2 py-2 select-none items-center">
-            <div className="col-span-4 flex items-center gap-0.5 min-w-0">
-              <span className="truncate">INSUMO</span>
+          {/* Header da Planilha (Visível em telas maiores, compacto em mobile) */}
+          <div className="hidden sm:grid bg-[#F5E4E7]/60 border-b border-[#DAC1C2]/30 grid-cols-12 text-[11px] font-bold text-[#544244] px-3 py-2.5 select-none items-center">
+            <div className="col-span-4 flex items-center gap-0.5">
+              <span>INSUMO</span>
               <span className="material-symbols-outlined text-xs text-[#98434F] shrink-0">
                 arrow_drop_down
               </span>
             </div>
-            <div className="col-span-2 text-right pr-1 truncate">PAGO</div>
-            <div className="col-span-2 text-right pr-1 text-[#98434F] flex items-center justify-end gap-0.5 min-w-0">
-              <span className="font-mono hidden sm:inline">fx</span>
-              <span className="truncate">R$/G</span>
+            <div className="col-span-2 text-right pr-2">PAGO (LOTE)</div>
+            <div className="col-span-2 text-right pr-2 text-[#98434F] flex items-center justify-end gap-0.5">
+              <span className="font-mono">fx</span>
+              <span>CUSTO R$/G</span>
             </div>
-            <div className="col-span-2 text-right pr-1 truncate">ESTOQUE</div>
-            <div className="col-span-2 text-center truncate">AÇÕES</div>
+            <div className="col-span-2 text-right pr-2">ESTOQUE</div>
+            <div className="col-span-2 text-center">AÇÕES</div>
+          </div>
+
+          <div className="sm:hidden bg-[#F5E4E7]/60 border-b border-[#DAC1C2]/30 flex items-center justify-between text-[11px] font-bold text-[#544244] px-3 py-2 select-none">
+            <span className="flex items-center gap-1">
+              <span className="material-symbols-outlined text-sm text-[#98434F]">table_rows</span>
+              PLANILHA DE INSUMOS ({filtered.length})
+            </span>
+            <span className="text-[10px] text-[#98434F] font-mono">Toque para editar</span>
           </div>
 
           {/* Linhas de Insumos */}
-          <div className="divide-y divide-[#DAC1C2]/20 text-xs">
+          <div className="divide-y divide-[#DAC1C2]/25 text-xs">
             {filtered.map((item) => {
               const isCritical = item.stockGrams <= item.minStockThresholdGrams;
               const capPercent = Math.min(
@@ -379,99 +387,202 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 <div
                   key={item.id}
                   onClick={() => onRestock(item)}
-                  className={`grid grid-cols-12 items-center px-1.5 sm:px-2 py-2.5 transition-colors cursor-pointer group gap-0.5 ${
+                  className={`p-2.5 sm:px-3 sm:py-2.5 transition-colors cursor-pointer group ${
                     isCritical
                       ? 'bg-[#FFF3E6]/40 hover:bg-[#FFF3E6]/80 ring-1 ring-inset ring-[#E67E22]/30'
                       : 'hover:bg-[#FFF0F2]/40'
                   }`}
                 >
-                  <div className="col-span-4 pr-1 min-w-0 overflow-hidden">
-                    <div className="font-bold text-[#22191B] text-[11px] sm:text-xs truncate flex items-center gap-1">
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
-                          isCritical ? 'bg-[#E67E22] animate-pulse' : 'bg-[#006B5F]'
-                        }`}
-                      ></span>
-                      <span className="truncate">{item.name}</span>
-                    </div>
-                    <span className="text-[9px] sm:text-[10px] text-[#544244] block truncate pl-2.5">
-                      {isCritical ? (
-                        <span className="text-[#E67E22] font-semibold flex items-center gap-0.5 truncate">
-                          <span className="material-symbols-outlined text-[10px] shrink-0">warning</span>
-                          <span className="truncate">Mín {item.minStockThresholdGrams}g</span>
-                        </span>
-                      ) : (
-                        <span className="truncate block">
-                          {item.brandOrSupplier}
-                          {item.unitQuantity && item.unitVolumeGrams ? (
-                            <span className="text-[#006B5F] font-medium ml-1">
-                              • {item.unitQuantity}un×{item.unitVolumeGrams}g
-                            </span>
-                          ) : null}
-                        </span>
-                      )}
-                    </span>
-                  </div>
-
-                  <div className="col-span-2 text-right pr-0.5 sm:pr-1 font-mono text-[10px] sm:text-[11px] text-[#544244] min-w-0 overflow-hidden">
-                    <div className="truncate">{formatBRL(item.lastBatchCost)}</div>
-                    {item.unitQuantity ? (
-                      <span className="text-[8px] sm:text-[9px] text-[#006B5F] block font-mono truncate">
-                        {formatBRL(item.lastBatchCost / item.unitQuantity)}/un
+                  {/* Layout Desktop/Tablet (>= 640px): 12 Colunas na mesma linha */}
+                  <div className="hidden sm:grid sm:grid-cols-12 items-center gap-1">
+                    <div className="col-span-4 pr-2 min-w-0">
+                      <div className="font-bold text-[#22191B] text-xs flex items-center gap-1.5">
+                        <span
+                          className={`w-2 h-2 rounded-full flex-shrink-0 ${
+                            isCritical ? 'bg-[#E67E22] animate-pulse' : 'bg-[#006B5F]'
+                          }`}
+                        ></span>
+                        <span className="truncate">{item.name}</span>
+                      </div>
+                      <span className="text-[10px] text-[#544244] block truncate pl-3.5">
+                        {isCritical ? (
+                          <span className="text-[#E67E22] font-semibold flex items-center gap-0.5">
+                            <span className="material-symbols-outlined text-[10px]">warning</span>
+                            Reposição (mín {item.minStockThresholdGrams}g)
+                          </span>
+                        ) : (
+                          <span>
+                            {item.brandOrSupplier}
+                            {item.unitQuantity && item.unitVolumeGrams ? (
+                              <span className="text-[#006B5F] font-medium ml-1">
+                                • {item.unitQuantity}un × {item.unitVolumeGrams}g
+                              </span>
+                            ) : null}
+                          </span>
+                        )}
                       </span>
-                    ) : null}
+                    </div>
+
+                    <div className="col-span-2 text-right pr-2 font-mono text-xs text-[#22191B] font-semibold">
+                      <div>{formatBRL(item.lastBatchCost)}</div>
+                      {item.unitQuantity ? (
+                        <span className="text-[10px] text-[#006B5F] block font-mono font-normal">
+                          ({formatBRL(item.lastBatchCost / item.unitQuantity)}/un)
+                        </span>
+                      ) : null}
+                    </div>
+
+                    <div className="col-span-2 text-right pr-2">
+                      <span
+                        className={`font-mono font-bold text-xs px-1.5 py-0.5 rounded border inline-block ${
+                          isCritical
+                            ? 'bg-[#F58D99]/30 text-[#98434F] border-[#F58D99]/60 shadow-2xs'
+                            : 'bg-[#F58D99]/20 text-[#98434F] border-[#F58D99]/40'
+                        }`}
+                      >
+                        R$ {item.costPerGram.toFixed(4).replace('.', ',')}
+                      </span>
+                    </div>
+
+                    <div className="col-span-2 text-right pr-2">
+                      <span
+                        className={`font-mono text-xs block ${
+                          isCritical ? 'font-bold text-[#BA1A1A]' : 'font-semibold text-[#22191B]'
+                        }`}
+                      >
+                        {formatGrams(item.stockGrams)}
+                      </span>
+                      <span
+                        className={`text-[10px] block ${
+                          isCritical ? 'text-[#BA1A1A] font-bold' : 'text-[#006B5F] font-medium'
+                        }`}
+                      >
+                        {capPercent}% cap
+                      </span>
+                    </div>
+
+                    <div
+                      className="col-span-2 flex items-center justify-center gap-1"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onRestock(item)}
+                        title="Editar / Calibrar"
+                        className="w-7 h-7 rounded-lg hover:bg-[#FBEAEC] text-[#544244] hover:text-[#98434F] flex items-center justify-center transition-colors active:scale-95"
+                      >
+                        <span className="material-symbols-outlined text-base">edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIngredientToDelete(item)}
+                        title="Excluir Insumo"
+                        className="w-7 h-7 rounded-lg hover:bg-[#FFDAD6] text-[#544244] hover:text-[#BA1A1A] flex items-center justify-center transition-colors active:scale-95"
+                      >
+                        <span className="material-symbols-outlined text-base">delete</span>
+                      </button>
+                    </div>
                   </div>
 
-                  <div className="col-span-2 text-right pr-0.5 sm:pr-1 min-w-0 overflow-hidden">
-                    <span
-                      className={`font-mono font-bold text-[9px] sm:text-[11px] px-1 py-0.5 rounded border inline-block max-w-full truncate ${
-                        isCritical
-                          ? 'bg-[#F58D99]/30 text-[#98434F] border-[#F58D99]/60 shadow-2xs'
-                          : 'bg-[#F58D99]/20 text-[#98434F] border-[#F58D99]/40'
-                      }`}
-                    >
-                      {item.costPerGram.toFixed(4).replace('.', ',')}
-                    </span>
-                  </div>
+                  {/* Layout Mobile (< 640px): Cabeçalho + 3 Caixas Completas sem cortar nenhum dígito */}
+                  <div className="sm:hidden space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="font-bold text-[#22191B] text-xs flex items-center gap-1.5">
+                          <span
+                            className={`w-2 h-2 rounded-full flex-shrink-0 ${
+                              isCritical ? 'bg-[#E67E22] animate-pulse' : 'bg-[#006B5F]'
+                            }`}
+                          ></span>
+                          <span className="leading-snug">{item.name}</span>
+                        </div>
+                        <div className="text-[10px] text-[#544244] pl-3.5 mt-0.5">
+                          {isCritical ? (
+                            <span className="text-[#E67E22] font-semibold inline-flex items-center gap-0.5">
+                              <span className="material-symbols-outlined text-[11px]">warning</span>
+                              Reposição urgente (mín {item.minStockThresholdGrams}g)
+                            </span>
+                          ) : (
+                            <span>
+                              {item.brandOrSupplier}
+                              {item.unitQuantity && item.unitVolumeGrams ? (
+                                <span className="text-[#006B5F] font-semibold ml-1">
+                                  • {item.unitQuantity}un × {item.unitVolumeGrams}g
+                                </span>
+                              ) : null}
+                            </span>
+                          )}
+                        </div>
+                      </div>
 
-                  <div className="col-span-2 text-right pr-0.5 sm:pr-1 min-w-0 overflow-hidden">
-                    <span
-                      className={`font-mono text-[10px] sm:text-[11px] block truncate ${
-                        isCritical ? 'font-bold text-[#BA1A1A]' : 'font-semibold text-[#22191B]'
-                      }`}
-                    >
-                      {formatGrams(item.stockGrams)}
-                    </span>
-                    <span
-                      className={`text-[9px] sm:text-[10px] block truncate ${
-                        isCritical ? 'text-[#BA1A1A] font-bold' : 'text-[#006B5F] font-medium'
-                      }`}
-                    >
-                      {capPercent}% cap
-                    </span>
-                  </div>
+                      <div
+                        className="flex items-center gap-1 shrink-0"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => onRestock(item)}
+                          title="Editar / Calibrar"
+                          className="w-7 h-7 rounded-lg bg-[#FFF0F2] text-[#98434F] flex items-center justify-center active:scale-95"
+                        >
+                          <span className="material-symbols-outlined text-sm">edit</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setIngredientToDelete(item)}
+                          title="Excluir Insumo"
+                          className="w-7 h-7 rounded-lg bg-[#FFF0F2] text-[#BA1A1A] flex items-center justify-center active:scale-95"
+                        >
+                          <span className="material-symbols-outlined text-sm">delete</span>
+                        </button>
+                      </div>
+                    </div>
 
-                  {/* Ações (Editar e Deletar) */}
-                  <div
-                    className="col-span-2 flex items-center justify-center gap-0.5 sm:gap-1 min-w-0"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => onRestock(item)}
-                      title="Editar / Calibrar"
-                      className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg hover:bg-[#FBEAEC] text-[#544244] hover:text-[#98434F] flex items-center justify-center transition-colors active:scale-95 shrink-0"
-                    >
-                      <span className="material-symbols-outlined text-sm sm:text-base">edit</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setIngredientToDelete(item)}
-                      title="Excluir Insumo"
-                      className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg hover:bg-[#FFDAD6] text-[#544244] hover:text-[#BA1A1A] flex items-center justify-center transition-colors active:scale-95 shrink-0"
-                    >
-                      <span className="material-symbols-outlined text-sm sm:text-base">delete</span>
-                    </button>
+                    {/* 3 Caixas de Valores Completos no Mobile */}
+                    <div className="grid grid-cols-3 gap-1.5 pt-1">
+                      <div className="bg-[#FFF8F8] border border-[#DAC1C2]/30 rounded-lg p-1.5 text-center">
+                        <span className="text-[9px] uppercase font-bold text-[#877273] block">
+                          Valor Pago
+                        </span>
+                        <span className="font-mono font-bold text-[11px] text-[#22191B] block mt-0.5">
+                          {formatBRL(item.lastBatchCost)}
+                        </span>
+                        {item.unitQuantity ? (
+                          <span className="text-[9px] text-[#006B5F] font-mono block">
+                            {formatBRL(item.lastBatchCost / item.unitQuantity)}/un
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <div className="bg-[#FFF0F2]/80 border border-[#F58D99]/40 rounded-lg p-1.5 text-center">
+                        <span className="text-[9px] uppercase font-bold text-[#98434F] block">
+                          Custo / g
+                        </span>
+                        <span className="font-mono font-bold text-[11px] text-[#98434F] block mt-0.5">
+                          R$ {item.costPerGram.toFixed(4).replace('.', ',')}
+                        </span>
+                      </div>
+
+                      <div className="bg-[#FFF8F8] border border-[#DAC1C2]/30 rounded-lg p-1.5 text-center">
+                        <span className="text-[9px] uppercase font-bold text-[#877273] block">
+                          Estoque
+                        </span>
+                        <span
+                          className={`font-mono font-bold text-[11px] block mt-0.5 ${
+                            isCritical ? 'text-[#BA1A1A]' : 'text-[#22191B]'
+                          }`}
+                        >
+                          {formatGrams(item.stockGrams)}
+                        </span>
+                        <span
+                          className={`text-[9px] block ${
+                            isCritical ? 'text-[#BA1A1A] font-bold' : 'text-[#006B5F] font-semibold'
+                          }`}
+                        >
+                          {capPercent}% cap
+                        </span>
+                      </div>
+                    </div>
                   </div>
                 </div>
               );
@@ -479,21 +590,38 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           </div>
 
           {/* Rodapé Somatório da Planilha */}
-          <div className="bg-[#F5E4E7]/80 px-2 py-2.5 grid grid-cols-12 items-center text-[10px] sm:text-xs font-bold text-[#22191B] border-t-2 border-[#DAC1C2]/40 gap-0.5">
-            <div className="col-span-4 flex items-center gap-1 min-w-0">
-              <span className="material-symbols-outlined text-sm text-[#98434F] shrink-0">functions</span>
-              <span className="truncate">TOTAL ({filtered.length})</span>
+          <div className="bg-[#F5E4E7]/80 p-2.5 sm:px-3 border-t-2 border-[#DAC1C2]/40">
+            <div className="hidden sm:grid sm:grid-cols-12 items-center text-xs font-bold text-[#22191B]">
+              <div className="col-span-4 flex items-center gap-1">
+                <span className="material-symbols-outlined text-sm text-[#98434F]">functions</span>
+                <span>TOTAL ({filtered.length} exibidos)</span>
+              </div>
+              <div className="col-span-2 text-right pr-2 font-mono text-[#98434F]">
+                {formatBRL(filtered.reduce((sum, i) => sum + i.lastBatchCost, 0))}
+              </div>
+              <div className="col-span-2 text-right pr-2 font-mono text-[#98434F] text-[11px]">
+                Média: R$ {averageCostPerGram.toFixed(3).replace('.', ',')}
+              </div>
+              <div className="col-span-2 text-right pr-2 font-mono text-[#22191B]">
+                {formatGrams(filtered.reduce((sum, i) => sum + i.stockGrams, 0))}
+              </div>
+              <div className="col-span-2"></div>
             </div>
-            <div className="col-span-3 sm:col-span-2 text-right pr-1 font-mono text-[#98434F] truncate min-w-0">
-              {formatBRL(filtered.reduce((sum, i) => sum + i.lastBatchCost, 0))}
+
+            <div className="sm:hidden flex items-center justify-between text-xs font-bold text-[#22191B]">
+              <span className="flex items-center gap-1 text-[#98434F]">
+                <span className="material-symbols-outlined text-sm">functions</span>
+                TOTAL ({filtered.length} itens):
+              </span>
+              <div className="text-right font-mono">
+                <span className="text-[#98434F] block">
+                  {formatBRL(filtered.reduce((sum, i) => sum + i.lastBatchCost, 0))}
+                </span>
+                <span className="text-[10px] text-[#544244] block">
+                  Estoque: {formatGrams(filtered.reduce((sum, i) => sum + i.stockGrams, 0))}
+                </span>
+              </div>
             </div>
-            <div className="hidden sm:block sm:col-span-2 text-right pr-1 font-mono text-[#98434F] text-[11px] truncate min-w-0">
-              Média: R$ {averageCostPerGram.toFixed(3).replace('.', ',')}
-            </div>
-            <div className="col-span-3 sm:col-span-2 text-right pr-1 font-mono text-[#22191B] truncate min-w-0">
-              {formatGrams(filtered.reduce((sum, i) => sum + i.stockGrams, 0))}
-            </div>
-            <div className="col-span-2"></div>
           </div>
         </div>
       ) : (

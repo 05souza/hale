@@ -502,19 +502,19 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
 
                   {/* Detalhes Técnicos Rápidos */}
                   <div className="grid grid-cols-3 gap-1.5 sm:gap-2 pt-2 border-t border-[#DAC1C2]/20 text-[10px] sm:text-[11px] text-[#544244]">
-                    <div className="min-w-0 overflow-hidden">
-                      <span className="block text-[#877273] truncate">Porção (120g):</span>
-                      <strong className="text-[#22191B] font-mono block truncate">{formatBRL(portionCost)}</strong>
+                    <div>
+                      <span className="block text-[#877273]">Porção (120g):</span>
+                      <strong className="text-[#22191B] font-mono block">{formatBRL(portionCost)}</strong>
                     </div>
-                    <div className="min-w-0 overflow-hidden">
-                      <span className="block text-[#877273] truncate">Batelada:</span>
-                      <strong className="text-[#22191B] font-mono block truncate">
+                    <div>
+                      <span className="block text-[#877273]">Batelada:</span>
+                      <strong className="text-[#22191B] font-mono block">
                         {rec.targetBatchWeightGrams || 4500}g
                       </strong>
                     </div>
-                    <div className="min-w-0 overflow-hidden">
-                      <span className="block text-[#877273] truncate">Temperatura:</span>
-                      <strong className="text-[#006B5F] font-mono block truncate">-13.5°C</strong>
+                    <div>
+                      <span className="block text-[#877273]">Temperatura:</span>
+                      <strong className="text-[#006B5F] font-mono block">-13.5°C</strong>
                     </div>
                   </div>
 

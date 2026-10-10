@@ -676,27 +676,27 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-              <div className="p-2 bg-[#FFF8F8] rounded-lg border border-[#DAC1C2]/20 min-w-0 overflow-hidden">
-                <span className="text-[10px] text-[#544244] block font-medium truncate">Soma Peso</span>
-                <span className="text-xs font-bold text-[#22191B] font-mono block truncate">
+              <div className="p-2 bg-[#FFF8F8] rounded-lg border border-[#DAC1C2]/20">
+                <span className="text-[10px] text-[#544244] block font-medium">Soma Peso</span>
+                <span className="text-xs font-bold text-[#22191B] font-mono block">
                   {formatGrams(balance.totalWeight)}
                 </span>
               </div>
-              <div className="p-2 bg-[#FFF8F8] rounded-lg border border-[#DAC1C2]/20 min-w-0 overflow-hidden">
-                <span className="text-[10px] text-[#544244] block font-medium truncate">Custo Batelada</span>
-                <span className="text-xs font-bold text-[#98434F] font-mono block truncate">
+              <div className="p-2 bg-[#FFF8F8] rounded-lg border border-[#DAC1C2]/20">
+                <span className="text-[10px] text-[#544244] block font-medium">Custo Batelada</span>
+                <span className="text-xs font-bold text-[#98434F] font-mono block">
                   {formatBRL(balance.totalCost)}
                 </span>
               </div>
-              <div className="p-2 bg-[#FFF8F8] rounded-lg border border-[#DAC1C2]/20 min-w-0 overflow-hidden">
-                <span className="text-[10px] text-[#544244] block font-medium truncate">Custo Médio/g</span>
-                <span className="text-xs font-bold text-[#22191B] font-mono block truncate">
+              <div className="p-2 bg-[#FFF8F8] rounded-lg border border-[#DAC1C2]/20">
+                <span className="text-[10px] text-[#544244] block font-medium">Custo Médio/g</span>
+                <span className="text-xs font-bold text-[#22191B] font-mono block">
                   R$ {balance.costPerGram.toFixed(4).replace('.', ',')}
                 </span>
               </div>
-              <div className="p-2 bg-[#FFF8F8] rounded-lg border border-[#DAC1C2]/20 min-w-0 overflow-hidden">
-                <span className="text-[10px] text-[#544244] block font-medium truncate">Porção (120g)</span>
-                <span className="text-xs font-bold text-[#006B5F] font-mono block truncate">
+              <div className="p-2 bg-[#FFF8F8] rounded-lg border border-[#DAC1C2]/20">
+                <span className="text-[10px] text-[#544244] block font-medium">Porção (120g)</span>
+                <span className="text-xs font-bold text-[#006B5F] font-mono block">
                   {formatBRL(balance.portionCost120g)}
                 </span>
               </div>

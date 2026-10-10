@@ -184,21 +184,21 @@ export const CostingView: React.FC<CostingViewProps> = ({
 
             {/* Key Batch Metrics Grid */}
             <div className="grid grid-cols-3 gap-1.5 sm:gap-2 pt-2 border-t border-[#F5E4E7]">
-              <div className="bg-[#FFF0F2] rounded-lg p-1.5 sm:p-2 text-center min-w-0 overflow-hidden">
-                <span className="text-[10px] text-[#544244] block truncate">Custo Insumo</span>
-                <span className="text-[11px] sm:text-xs font-bold text-[#98434F] font-mono block truncate">
+              <div className="bg-[#FFF0F2] rounded-lg p-1.5 sm:p-2 text-center">
+                <span className="text-[10px] text-[#544244] block">Custo Insumo</span>
+                <span className="text-[11px] sm:text-xs font-bold text-[#98434F] font-mono block">
                   R$ 0,0138<span className="text-[9px] font-normal text-[#544244]">/g</span>
                 </span>
               </div>
-              <div className="bg-[#FFF0F2] rounded-lg p-1.5 sm:p-2 text-center min-w-0 overflow-hidden">
-                <span className="text-[10px] text-[#544244] block truncate">Overrun Real</span>
-                <span className="text-[11px] sm:text-xs font-bold text-[#22191B] font-mono block truncate">
+              <div className="bg-[#FFF0F2] rounded-lg p-1.5 sm:p-2 text-center">
+                <span className="text-[10px] text-[#544244] block">Overrun Real</span>
+                <span className="text-[11px] sm:text-xs font-bold text-[#22191B] font-mono block">
                   {selectedRecipe.realOverrunPercentage || 34.2}%
                 </span>
               </div>
-              <div className="bg-[#FFF0F2] rounded-lg p-1.5 sm:p-2 text-center min-w-0 overflow-hidden">
-                <span className="text-[10px] text-[#544244] block truncate">Temp. Cuba</span>
-                <span className="text-[11px] sm:text-xs font-bold text-[#006B5F] font-mono block truncate">
+              <div className="bg-[#FFF0F2] rounded-lg p-1.5 sm:p-2 text-center">
+                <span className="text-[10px] text-[#544244] block">Temp. Cuba</span>
+                <span className="text-[11px] sm:text-xs font-bold text-[#006B5F] font-mono block">
                   {selectedRecipe.targetTempCelsius || -13.5}°C
                 </span>
               </div>
