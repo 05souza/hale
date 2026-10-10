@@ -1,0 +1,6 @@
+{
+  "name": "Hale Hana - Gelateria Artesanal",
+  "description": "Sistema completo de gestão para gelateria artesanal: fichas técnicas com balanço físico-químico (PAC/POD), controle de estoque de insumos com custo/g, precificação por formato, fluxo de caixa e simulador de reajuste.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

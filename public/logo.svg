@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="500" height="500">
+  <defs>
+    <!-- Mask to cleanly cut the concentric circles where the text sits -->
+    <mask id="ringGap">
+      <rect width="500" height="500" fill="white" />
+      <rect x="50" y="219" width="400" height="62" fill="black" />
+    </mask>
+  </defs>
+
+  <!-- Outer circle badge with soft background and fine border -->
+  <circle cx="250" cy="250" r="236" fill="#FDECE8" stroke="#C8D0D6" stroke-width="4.5" />
+
+  <!-- Concentric circular arcs with clean middle opening -->
+  <g mask="url(#ringGap)" fill="none" stroke="#D68B93" stroke-width="3.8">
+    <!-- Outer concentric ring -->
+    <circle cx="250" cy="250" r="120" />
+    <!-- Inner concentric ring -->
+    <circle cx="250" cy="250" r="90" />
+  </g>
+
+  <!-- Precise geometric vector typography: HALE HANA -->
+  <g fill="none" stroke="#D68B93" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <line x1="136.0" y1="233.0" x2="136.0" y2="267.0" />
+    <line x1="156.0" y1="233.0" x2="156.0" y2="267.0" />
+    <line x1="136.0" y1="250.0" x2="156.0" y2="250.0" />
+    <line x1="167.0" y1="267.0" x2="178.0" y2="233.0" />
+    <line x1="178.0" y1="233.0" x2="189.0" y2="267.0" />
+    <line x1="171.5" y1="255.5" x2="184.5" y2="255.5" />
+    <line x1="200.0" y1="233.0" x2="200.0" y2="267.0" />
+    <line x1="200.0" y1="267.0" x2="217.0" y2="267.0" />
+    <line x1="228.0" y1="233.0" x2="228.0" y2="267.0" />
+    <line x1="228.0" y1="233.0" x2="245.0" y2="233.0" />
+    <line x1="228.0" y1="250.0" x2="242.0" y2="250.0" />
+    <line x1="228.0" y1="267.0" x2="245.0" y2="267.0" />
+    <line x1="269.0" y1="233.0" x2="269.0" y2="267.0" />
+    <line x1="289.0" y1="233.0" x2="289.0" y2="267.0" />
+    <line x1="269.0" y1="250.0" x2="289.0" y2="250.0" />
+    <line x1="300.0" y1="267.0" x2="311.0" y2="233.0" />
+    <line x1="311.0" y1="233.0" x2="322.0" y2="267.0" />
+    <line x1="304.5" y1="255.5" x2="317.5" y2="255.5" />
+    <line x1="333.0" y1="233.0" x2="333.0" y2="267.0" />
+    <line x1="333.0" y1="233.0" x2="353.0" y2="267.0" />
+    <line x1="353.0" y1="233.0" x2="353.0" y2="267.0" />
+    <line x1="364.0" y1="267.0" x2="375.0" y2="233.0" />
+    <line x1="375.0" y1="233.0" x2="386.0" y2="267.0" />
+    <line x1="368.5" y1="255.5" x2="381.5" y2="255.5" />
+  </g>
+</svg>

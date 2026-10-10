@@ -1,0 +1,157 @@
+export interface Ingredient {
+  id: string;
+  name: string;
+  category: 'Laticínios' | 'Açúcares/Bases' | 'Pastas & Sabores' | 'Frutas' | 'Embalagens';
+  brandOrSupplier: string;
+  packageType: string;
+  stockGrams: number;
+  maxCapacityGrams: number;
+  lastBatchCost: number; // Cost paid for current batch/lot
+  costPerGram: number; // Calculated: lastBatchCost / batchSizeGrams
+  minStockThresholdGrams: number;
+  pacFactor: number; // Freezing point depression coefficient (PAC)
+  podFactor: number; // Relative sweetness coefficient (POD, sucrose = 1.0)
+  fatPercentage: number; // Fat percentage (0 to 100)
+  solidsPercentage: number; // Total solids %
+  sugarsPercentage?: number; // Açúcares (equivalente sacarose por 100g, 0 a 100%)
+  msnfPercentage?: number; // Sólidos lácteos não gordurosos / MSNF (por 100g, 0 a 100%)
+  waterPercentage?: number; // Água (por 100g, padrão: 100 - solidsPercentage)
+  isStabilizer?: boolean; // Insumo base neutra / estabilizante
+  unitQuantity?: number; // e.g. 30 (caixas / unidades)
+  unitVolumeGrams?: number; // e.g. 200 (g ou ml por unidade)
+}
+
+export interface RecipeIngredientRow {
+  ingredientId: string;
+  name: string;
+  weightGrams: number;
+  costPerGram: number;
+  isSpecialty?: boolean;
+  specialtyTag?: string;
+  adjustmentNote?: string;
+}
+
+export interface RecipeVersion {
+  id: string;
+  versionNumber: number;
+  createdAt: string;
+  name: string;
+  note: string;
+  totalWeightGrams: number;
+  ingredients: RecipeIngredientRow[];
+  metrics: {
+    sugarsPercent: number;
+    fatPercent: number;
+    msnfPercent: number;
+    stabilizerPercent: number;
+    solidsPercent: number;
+    pac: number;
+    pod: number;
+  };
+}
+
+export interface Recipe {
+  id: string;
+  name: string;
+  category: string;
+  targetBatchWeightGrams: number; // e.g. 4500g for 5L panetta
+  tubCapacityLitres: number; // 5L
+  portionWeightGrams: number; // e.g. 120g
+  targetPortionPrice: number; // e.g. R$ 16,00
+  ingredients: RecipeIngredientRow[];
+  maturationInstructions: string;
+  churningNotes?: string;
+  targetTempCelsius: number; // -13.5°C
+  realOverrunPercentage: number; // 34.2%
+  version?: number;
+  versionHistory?: RecipeVersion[];
+  baseRecipeId?: string;
+}
+
+export interface ProductionBatchLog {
+  id: string;
+  lotNumber: string; // e.g. #2025-084
+  recipeId: string;
+  recipeName: string;
+  date: string;
+  producedWeightGrams: number;
+  totalCost: number;
+  costPerGram: number;
+  status: 'Concluído' | 'Maturando' | 'Em Cuba';
+  panettaTubCount: number;
+}
+
+export interface SalesFormat {
+  id: string;
+  name: string;
+  description: string;
+  portionGrams: number;
+  gelatoCost: number;
+  packagingCost: number;
+  packagingName: string;
+  totalCost: number;
+  suggestedPrice: number;
+  currentPrice: number;
+  marginPercentage: number;
+  grossProfit: number;
+  icon: string;
+  isSpecialTub?: boolean;
+}
+
+export interface FixedCostItem {
+  id: string;
+  name: string;
+  category: string;
+  description: string;
+  amount: number;
+  dueDate: string;
+  status: 'Pago' | 'A Pagar';
+  icon: string;
+}
+
+export interface VariableCostItem {
+  id: string;
+  name: string;
+  description: string;
+  amount: number;
+  percentageOrMetric: string;
+  statusNote: string;
+  icon: string;
+}
+
+export interface Employee {
+  id: string;
+  name: string;
+  role: string;
+  shift: string;
+  hireDate: string;
+  baseSalaryWithTaxes: number;
+  avatarUrl: string;
+  status: 'Ativo' | 'Férias';
+}
+
+export interface FinancialBill {
+  id: string;
+  type: 'PAGAR' | 'RECEBER';
+  title: string;
+  description: string;
+  amount: number;
+  dueDate: string;
+  dueDateFormatted: string;
+  status: 'Vence Hoje' | 'Atrasado' | 'A Vencer' | 'Pago' | 'Recebido' | 'Aguardando Pix' | 'Previsto' | 'Em Aberto';
+  statusColor?: string;
+  category?: string;
+  actionType?: 'pix' | 'whatsapp' | 'comprovante' | 'confirmar';
+}
+
+export interface SensitivityScenario {
+  id: string;
+  name: string;
+  dairyHikePercent: number;
+  nutPasteHikePercent: number;
+  sugarsHikePercent: number;
+  packagingHikePercent: number;
+  projectedCostImpactMonthly: number;
+  averageMarginDeltaPP: number;
+  recommendationNote: string;
+}
