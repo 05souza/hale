@@ -8,24 +8,10 @@ interface HeaderProps {
 }
 
 export const Header: React.FC<HeaderProps> = ({
-  currentTab,
   onOpenNotifications,
   unreadAlertsCount,
   onNavigateHome,
 }) => {
-  const getSubheaderTitle = () => {
-    switch (currentTab) {
-      case 'batches':
-        return 'Ficha Técnica de Receita';
-      case 'inventory':
-        return 'Estoque de Insumos';
-      case 'costing':
-        return 'Custos & Precificação';
-      default:
-        return 'Gestão da Gelateria';
-    }
-  };
-
   return (
     <header className="sticky top-0 z-40 w-full bg-[#FFF8F8] border-b border-[#DAC1C2]/30 shadow-xs backdrop-blur-md">
       <div className="flex items-center justify-between px-4 sm:px-6 lg:px-8 h-16 max-w-7xl mx-auto">
@@ -50,27 +36,8 @@ export const Header: React.FC<HeaderProps> = ({
               <span className="text-xl font-bold tracking-tight text-[#98434F] leading-none">
                 Hale Hana
               </span>
-              <span className="hidden sm:inline-block text-[11px] px-2 py-0.5 rounded-full bg-[#FFDADC] text-[#400010] font-semibold">
-                Galeria da UCS • Loja 16
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5 mt-0.5">
-              <span className="w-2 h-2 rounded-full bg-[#006B5F] animate-pulse"></span>
-              <span className="text-xs text-[#006B5F] font-medium">
-                Produção ativa • Aberta
-              </span>
             </div>
           </div>
-        </div>
-
-        {/* Center Title for Batches / Costing */}
-        <div className="hidden md:flex flex-col items-center">
-          <span className="text-[10px] uppercase font-bold tracking-wider text-[#98434F]">
-            Laboratório & Confeitaria
-          </span>
-          <span className="text-sm font-bold text-[#22191B]">
-            {getSubheaderTitle()}
-          </span>
         </div>
 
         {/* Right Action Icons */}

@@ -217,9 +217,6 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
       <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#FFDADC] to-[#FBEAEC] p-4 border border-[#DAC1C2]/30 shadow-xs">
         <div className="relative z-10 flex items-start justify-between">
           <div>
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-white/80 text-[#98434F] mb-1.5 shadow-xs">
-              Galeria da UCS • Loja 16
-            </span>
             <h2 className="text-xl md:text-2xl font-bold text-[#22191B] tracking-tight">
               Gestão da Gelateria
             </h2>
