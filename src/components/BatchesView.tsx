@@ -333,8 +333,8 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
         </div>
 
         {/* Active Recipe Name Editable Bar */}
-        <div className="bg-white px-3 py-2 rounded-xl border border-[#DAC1C2]/30 shadow-xs flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 flex-1 min-w-0">
+        <div className="bg-white px-3 py-2.5 rounded-xl border border-[#DAC1C2]/30 shadow-xs flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 flex-1 min-w-[160px]">
             <div className="w-8 h-8 rounded-lg bg-[#FBEAEC] flex items-center justify-center text-[#98434F] flex-shrink-0">
               <span className="material-symbols-outlined text-base">icecream</span>
             </div>
@@ -357,7 +357,7 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
                     if (e.key === 'Escape') setIsEditingName(false);
                   }}
                   autoFocus
-                  className="flex-1 px-2.5 py-0.5 text-xs font-bold bg-[#FFF8F8] border-2 border-[#98434F] rounded text-[#22191B] outline-none"
+                  className="flex-1 min-w-0 px-2.5 py-0.5 text-xs font-bold bg-[#FFF8F8] border-2 border-[#98434F] rounded text-[#22191B] outline-none"
                 />
                 <button
                   type="button"
@@ -369,14 +369,14 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
                       setTimeout(() => setSaveToast(null), 3000);
                     }
                   }}
-                  className="w-7 h-7 rounded bg-[#006B5F] text-white flex items-center justify-center active:scale-95"
+                  className="w-7 h-7 rounded bg-[#006B5F] text-white flex items-center justify-center active:scale-95 shrink-0"
                 >
                   <span className="material-symbols-outlined text-sm">check</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsEditingName(false)}
-                  className="w-7 h-7 rounded bg-gray-100 text-[#544244] flex items-center justify-center"
+                  className="w-7 h-7 rounded bg-gray-100 text-[#544244] flex items-center justify-center shrink-0"
                 >
                   <span className="material-symbols-outlined text-sm">close</span>
                 </button>
@@ -393,23 +393,23 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
                     setIsEditingName(true);
                   }}
                   title="Editar Nome da Receita"
-                  className="w-5 h-5 rounded hover:bg-[#FBEAEC] text-[#544244] hover:text-[#98434F] flex items-center justify-center transition-colors"
+                  className="w-5 h-5 rounded hover:bg-[#FBEAEC] text-[#544244] hover:text-[#98434F] flex items-center justify-center transition-colors shrink-0"
                 >
                   <span className="material-symbols-outlined text-xs">edit</span>
                 </button>
-                <span className="hidden sm:inline-block text-[10px] px-1.5 py-0.2 rounded font-semibold bg-[#FBEAEC] text-[#98434F]">
+                <span className="hidden sm:inline-block text-[10px] px-1.5 py-0.2 rounded font-semibold bg-[#FBEAEC] text-[#98434F] shrink-0">
                   {currentRecipe.category || 'Artesanal'}
                 </span>
               </div>
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 flex-shrink-0">
+          <div className="flex items-center gap-1 sm:gap-1.5 flex-wrap justify-end">
             {/* Etiqueta Nutricional ANVISA Button */}
             <button
               type="button"
               onClick={() => setIsNutritionLabelOpen(true)}
-              className="px-2.5 py-1 rounded-lg bg-[#E6FAF7] hover:bg-[#006B5F] text-[#006B5F] hover:text-white border border-[#006B5F]/30 text-xs font-bold transition-all flex items-center gap-1 active:scale-95"
+              className="px-2 sm:px-2.5 py-1 rounded-lg bg-[#E6FAF7] hover:bg-[#006B5F] text-[#006B5F] hover:text-white border border-[#006B5F]/30 text-[11px] sm:text-xs font-bold transition-all flex items-center gap-1 active:scale-95"
               title="Etiqueta Nutricional ANVISA (RDC 713/2022 e IN 75/2020)"
             >
               <span className="material-symbols-outlined text-sm">fact_check</span>
@@ -421,7 +421,7 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
             <button
               type="button"
               onClick={() => setIsVersionHistoryOpen(true)}
-              className="px-2.5 py-1 rounded-lg bg-[#FFF0F2] hover:bg-[#FBEAEC] text-[#98434F] text-xs font-bold transition-all flex items-center gap-1 active:scale-95"
+              className="px-2 sm:px-2.5 py-1 rounded-lg bg-[#FFF0F2] hover:bg-[#FBEAEC] text-[#98434F] text-[11px] sm:text-xs font-bold transition-all flex items-center gap-1 active:scale-95"
               title="Histórico de Versões e Auditoria"
             >
               <span className="material-symbols-outlined text-sm">history</span>
@@ -432,7 +432,7 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
             <button
               type="button"
               onClick={() => setIsBalancerOpen(true)}
-              className="px-3 py-1 rounded-lg bg-[#98434F] hover:brightness-110 text-white text-xs font-bold shadow-xs transition-all flex items-center gap-1.5 active:scale-95"
+              className="px-2.5 sm:px-3 py-1 rounded-lg bg-[#98434F] hover:brightness-110 text-white text-[11px] sm:text-xs font-bold shadow-xs transition-all flex items-center gap-1 active:scale-95"
               title="Balanceamento Automático ao Adicionar Flavorizante"
             >
               <span className="material-symbols-outlined text-sm">balance</span>
@@ -445,9 +445,9 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
                 type="button"
                 onClick={() => setShowDeleteConfirm(true)}
                 title="Excluir Receita"
-                className="px-2 py-0.5 rounded text-[#BA1A1A] hover:bg-[#FFDAD6] text-xs font-bold transition-all flex items-center gap-1 active:scale-95"
+                className="px-1.5 sm:px-2 py-1 rounded text-[#BA1A1A] hover:bg-[#FFDAD6] text-xs font-bold transition-all flex items-center gap-1 active:scale-95"
               >
-                <span className="material-symbols-outlined text-xs">delete</span>
+                <span className="material-symbols-outlined text-sm">delete</span>
                 <span className="hidden sm:inline">Excluir</span>
               </button>
             )}
@@ -455,29 +455,29 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
         </div>
 
         {/* View mode toggle & Spreadsheet Toolbar */}
-        <div className="flex items-center justify-between px-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
           {/* Undo / Redo & Formula Indicator */}
           <div className="flex items-center gap-1">
             <button
               onClick={handleUndo}
               disabled={history.length === 0}
-              className="w-7 h-7 rounded bg-white border border-[#DAC1C2]/30 flex items-center justify-center text-[#544244] disabled:opacity-30 hover:text-[#98434F] active:scale-95"
+              className="w-7 h-7 rounded bg-white border border-[#DAC1C2]/30 flex items-center justify-center text-[#544244] disabled:opacity-30 hover:text-[#98434F] active:scale-95 shrink-0"
               title="Desfazer"
             >
               <span className="material-symbols-outlined text-sm">undo</span>
             </button>
 
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#006B5F] bg-[#E6FAF7] px-2 py-0.5 rounded ml-1">
-              <span className="font-mono font-bold">fx</span> Auto-Recalcular: ON
+            <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold text-[#006B5F] bg-[#E6FAF7] px-2 py-0.5 rounded ml-0.5">
+              <span className="font-mono font-bold">fx</span> Auto-Calc: ON
             </span>
           </div>
 
           {/* Quick Scaler Batelada (Batch Auto-Scale) */}
           <div className="flex items-center gap-1">
-            <span className="text-[10px] text-[#877273] uppercase font-bold mr-0.5">Escalar:</span>
+            <span className="text-[10px] text-[#877273] uppercase font-bold mr-0.5 hidden xs:inline">Escalar:</span>
             <button
               onClick={() => handleScaleBatch('5L')}
-              className={`px-2 py-0.5 text-xs font-bold rounded ${
+              className={`px-2 py-0.5 text-[11px] sm:text-xs font-bold rounded ${
                 selectedScale === '5L'
                   ? 'bg-[#98434F] text-white shadow-2xs'
                   : 'bg-white border border-[#DAC1C2]/30 text-[#544244]'
@@ -487,7 +487,7 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
             </button>
             <button
               onClick={() => handleScaleBatch('10L')}
-              className={`px-2 py-0.5 text-xs font-bold rounded ${
+              className={`px-2 py-0.5 text-[11px] sm:text-xs font-bold rounded ${
                 selectedScale === '10L'
                   ? 'bg-[#98434F] text-white shadow-2xs'
                   : 'bg-white border border-[#DAC1C2]/30 text-[#544244]'
@@ -497,7 +497,7 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
             </button>
             <button
               onClick={() => setShowCustomModal(true)}
-              className={`px-2 py-0.5 text-xs font-semibold rounded ${
+              className={`px-2 py-0.5 text-[11px] sm:text-xs font-semibold rounded ${
                 selectedScale === 'custom'
                   ? 'bg-[#98434F] text-white shadow-2xs'
                   : 'bg-white border border-[#DAC1C2]/30 text-[#544244]'
@@ -675,28 +675,28 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
               </span>
             </div>
 
-            <div className="grid grid-cols-4 gap-2 text-center">
-              <div className="p-1.5 bg-[#FFF8F8] rounded border border-[#DAC1C2]/20">
-                <span className="text-[10px] text-[#544244] block font-medium">Soma Peso</span>
-                <span className="text-xs font-bold text-[#22191B] font-mono">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+              <div className="p-2 bg-[#FFF8F8] rounded-lg border border-[#DAC1C2]/20 min-w-0 overflow-hidden">
+                <span className="text-[10px] text-[#544244] block font-medium truncate">Soma Peso</span>
+                <span className="text-xs font-bold text-[#22191B] font-mono block truncate">
                   {formatGrams(balance.totalWeight)}
                 </span>
               </div>
-              <div className="p-1.5 bg-[#FFF8F8] rounded border border-[#DAC1C2]/20">
-                <span className="text-[10px] text-[#544244] block font-medium">Custo Batelada</span>
-                <span className="text-xs font-bold text-[#98434F] font-mono">
+              <div className="p-2 bg-[#FFF8F8] rounded-lg border border-[#DAC1C2]/20 min-w-0 overflow-hidden">
+                <span className="text-[10px] text-[#544244] block font-medium truncate">Custo Batelada</span>
+                <span className="text-xs font-bold text-[#98434F] font-mono block truncate">
                   {formatBRL(balance.totalCost)}
                 </span>
               </div>
-              <div className="p-1.5 bg-[#FFF8F8] rounded border border-[#DAC1C2]/20">
-                <span className="text-[10px] text-[#544244] block font-medium">Custo Médio/g</span>
-                <span className="text-xs font-bold text-[#22191B] font-mono">
+              <div className="p-2 bg-[#FFF8F8] rounded-lg border border-[#DAC1C2]/20 min-w-0 overflow-hidden">
+                <span className="text-[10px] text-[#544244] block font-medium truncate">Custo Médio/g</span>
+                <span className="text-xs font-bold text-[#22191B] font-mono block truncate">
                   R$ {balance.costPerGram.toFixed(4).replace('.', ',')}
                 </span>
               </div>
-              <div className="p-1.5 bg-[#FFF8F8] rounded border border-[#DAC1C2]/20">
-                <span className="text-[10px] text-[#544244] block font-medium">Porção (120g)</span>
-                <span className="text-xs font-bold text-[#006B5F] font-mono">
+              <div className="p-2 bg-[#FFF8F8] rounded-lg border border-[#DAC1C2]/20 min-w-0 overflow-hidden">
+                <span className="text-[10px] text-[#544244] block font-medium truncate">Porção (120g)</span>
+                <span className="text-xs font-bold text-[#006B5F] font-mono block truncate">
                   {formatBRL(balance.portionCost120g)}
                 </span>
               </div>
@@ -886,105 +886,105 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
         </div>
 
         {/* 5 Faixas-Alvo Oficiais do Gelato */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
+        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2 text-center">
           {/* Açúcares 16-20% */}
           <div
-            className={`p-2 rounded-lg border flex flex-col justify-between ${
+            className={`p-2 rounded-lg border flex flex-col justify-between min-w-0 overflow-hidden ${
               balance.sugars.status === 'ideal'
                 ? 'bg-[#E6FAF7]/60 border-[#006B5F]/20 text-[#006B5F]'
                 : 'bg-[#FFDAD6]/60 border-[#BA1A1A]/20 text-[#BA1A1A]'
             }`}
           >
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="font-bold">Açúcares</span>
-              <span className="text-[10px] font-bold">
+            <div className="flex items-center justify-between text-[11px] gap-1">
+              <span className="font-bold truncate">Açúcares</span>
+              <span className="text-[10px] font-bold shrink-0">
                 {balance.sugars.status === 'ideal' ? '✓' : '⚠'}
               </span>
             </div>
-            <span className="text-base font-bold my-0.5 font-mono">
+            <span className="text-sm sm:text-base font-bold my-0.5 font-mono truncate">
               {formatPercent(balance.sugarsPercent, 1)}
             </span>
-            <span className="text-[10px] text-[#544244]">Alvo: 16%–20%</span>
+            <span className="text-[10px] text-[#544244] truncate">Alvo: 16%–20%</span>
           </div>
 
           {/* Gordura 5-8% */}
           <div
-            className={`p-2 rounded-lg border flex flex-col justify-between ${
+            className={`p-2 rounded-lg border flex flex-col justify-between min-w-0 overflow-hidden ${
               balance.fat.status === 'ideal'
                 ? 'bg-[#E6FAF7]/60 border-[#006B5F]/20 text-[#006B5F]'
                 : 'bg-[#FFDAD6]/60 border-[#BA1A1A]/20 text-[#BA1A1A]'
             }`}
           >
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="font-bold">Gordura</span>
-              <span className="text-[10px] font-bold">
+            <div className="flex items-center justify-between text-[11px] gap-1">
+              <span className="font-bold truncate">Gordura</span>
+              <span className="text-[10px] font-bold shrink-0">
                 {balance.fat.status === 'ideal' ? '✓' : '⚠'}
               </span>
             </div>
-            <span className="text-base font-bold my-0.5 font-mono">
+            <span className="text-sm sm:text-base font-bold my-0.5 font-mono truncate">
               {formatPercent(balance.fatPercent, 1)}
             </span>
-            <span className="text-[10px] text-[#544244]">Alvo: 5%–8%</span>
+            <span className="text-[10px] text-[#544244] truncate">Alvo: 5%–8%</span>
           </div>
 
           {/* SLNG 9-11% */}
           <div
-            className={`p-2 rounded-lg border flex flex-col justify-between ${
+            className={`p-2 rounded-lg border flex flex-col justify-between min-w-0 overflow-hidden ${
               balance.msnf.status === 'ideal'
                 ? 'bg-[#E6FAF7]/60 border-[#006B5F]/20 text-[#006B5F]'
                 : 'bg-[#FFDAD6]/60 border-[#BA1A1A]/20 text-[#BA1A1A]'
             }`}
           >
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="font-bold">SLNG (Lácteos)</span>
-              <span className="text-[10px] font-bold">
+            <div className="flex items-center justify-between text-[11px] gap-1">
+              <span className="font-bold truncate">SLNG (Lácteos)</span>
+              <span className="text-[10px] font-bold shrink-0">
                 {balance.msnf.status === 'ideal' ? '✓' : '⚠'}
               </span>
             </div>
-            <span className="text-base font-bold my-0.5 font-mono">
+            <span className="text-sm sm:text-base font-bold my-0.5 font-mono truncate">
               {formatPercent(balance.msnfPercent, 1)}
             </span>
-            <span className="text-[10px] text-[#544244]">Alvo: 9%–11%</span>
+            <span className="text-[10px] text-[#544244] truncate">Alvo: 9%–11%</span>
           </div>
 
           {/* Estabilizante 0.2-0.4% */}
           <div
-            className={`p-2 rounded-lg border flex flex-col justify-between ${
+            className={`p-2 rounded-lg border flex flex-col justify-between min-w-0 overflow-hidden ${
               balance.stabilizer.status === 'ideal'
                 ? 'bg-[#E6FAF7]/60 border-[#006B5F]/20 text-[#006B5F]'
                 : 'bg-[#FFDAD6]/60 border-[#BA1A1A]/20 text-[#BA1A1A]'
             }`}
           >
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="font-bold">Estabilizante</span>
-              <span className="text-[10px] font-bold">
+            <div className="flex items-center justify-between text-[11px] gap-1">
+              <span className="font-bold truncate">Estabilizante</span>
+              <span className="text-[10px] font-bold shrink-0">
                 {balance.stabilizer.status === 'ideal' ? '✓' : '⚠'}
               </span>
             </div>
-            <span className="text-base font-bold my-0.5 font-mono">
+            <span className="text-sm sm:text-base font-bold my-0.5 font-mono truncate">
               {formatPercent(balance.stabilizerPercent, 2)}
             </span>
-            <span className="text-[10px] text-[#544244]">Alvo: 0,2%–0,4%</span>
+            <span className="text-[10px] text-[#544244] truncate">Alvo: 0,2%–0,4%</span>
           </div>
 
           {/* Sólidos Totais 34-38% */}
           <div
-            className={`col-span-2 sm:col-span-1 p-2 rounded-lg border flex flex-col justify-between ${
+            className={`col-span-2 sm:col-span-2 xl:col-span-1 p-2 rounded-lg border flex flex-col justify-between min-w-0 overflow-hidden ${
               balance.solids.status === 'ideal'
                 ? 'bg-[#E6FAF7]/60 border-[#006B5F]/20 text-[#006B5F]'
                 : 'bg-[#FFDAD6]/60 border-[#BA1A1A]/20 text-[#BA1A1A]'
             }`}
           >
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="font-bold">Sólidos Totais</span>
-              <span className="text-[10px] font-bold">
+            <div className="flex items-center justify-between text-[11px] gap-1">
+              <span className="font-bold truncate">Sólidos Totais</span>
+              <span className="text-[10px] font-bold shrink-0">
                 {balance.solids.status === 'ideal' ? '✓' : '⚠'}
               </span>
             </div>
-            <span className="text-base font-bold my-0.5 font-mono">
+            <span className="text-sm sm:text-base font-bold my-0.5 font-mono truncate">
               {formatPercent(balance.solidsPercent, 1)}
             </span>
-            <span className="text-[10px] text-[#544244]">Alvo: 34%–38%</span>
+            <span className="text-[10px] text-[#544244] truncate">Alvo: 34%–38%</span>
           </div>
         </div>
 

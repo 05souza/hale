@@ -501,20 +501,20 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                   </div>
 
                   {/* Detalhes Técnicos Rápidos */}
-                  <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#DAC1C2]/20 text-[11px] text-[#544244]">
-                    <div>
-                      <span className="block text-[#877273]">Custo porção (120g):</span>
-                      <strong className="text-[#22191B] font-mono">{formatBRL(portionCost)}</strong>
+                  <div className="grid grid-cols-3 gap-1.5 sm:gap-2 pt-2 border-t border-[#DAC1C2]/20 text-[10px] sm:text-[11px] text-[#544244]">
+                    <div className="min-w-0 overflow-hidden">
+                      <span className="block text-[#877273] truncate">Porção (120g):</span>
+                      <strong className="text-[#22191B] font-mono block truncate">{formatBRL(portionCost)}</strong>
                     </div>
-                    <div>
-                      <span className="block text-[#877273]">Batelada Padrão:</span>
-                      <strong className="text-[#22191B] font-mono">
+                    <div className="min-w-0 overflow-hidden">
+                      <span className="block text-[#877273] truncate">Batelada:</span>
+                      <strong className="text-[#22191B] font-mono block truncate">
                         {rec.targetBatchWeightGrams || 4500}g
                       </strong>
                     </div>
-                    <div>
-                      <span className="block text-[#877273]">Temperatura:</span>
-                      <strong className="text-[#006B5F] font-mono">-13.5°C</strong>
+                    <div className="min-w-0 overflow-hidden">
+                      <span className="block text-[#877273] truncate">Temperatura:</span>
+                      <strong className="text-[#006B5F] font-mono block truncate">-13.5°C</strong>
                     </div>
                   </div>
 

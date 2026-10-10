@@ -193,33 +193,33 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         </div>
 
         {/* Resumo Rápido de Planilha (KPI Bar) */}
-        <div className="bg-white rounded-xl p-3 border border-[#DAC1C2]/30 shadow-xs grid grid-cols-3 gap-2 text-center text-xs">
-          <div className="bg-[#FFF0F2]/60 rounded-lg p-2 border border-[#DAC1C2]/20">
-            <span className="text-[11px] text-[#544244] block mb-0.5">Total Estoque</span>
-            <span className="font-bold text-[#98434F] text-sm md:text-base leading-tight block font-mono">
+        <div className="bg-white rounded-xl p-2.5 sm:p-3 border border-[#DAC1C2]/30 shadow-xs grid grid-cols-3 gap-1.5 sm:gap-2 text-center text-xs">
+          <div className="bg-[#FFF0F2]/60 rounded-lg p-1.5 sm:p-2 border border-[#DAC1C2]/20 min-w-0 overflow-hidden">
+            <span className="text-[10px] sm:text-[11px] text-[#544244] block mb-0.5 truncate">Total Estoque</span>
+            <span className="font-bold text-[#98434F] text-xs sm:text-sm md:text-base leading-tight block font-mono truncate">
               {formatBRL(totalStockValue)}
             </span>
-            <span className="text-[10px] text-[#006B5F] font-semibold">
-              {ingredients.length} itens cadastrados
+            <span className="text-[9px] sm:text-[10px] text-[#006B5F] font-semibold block truncate">
+              {ingredients.length} itens
             </span>
           </div>
 
-          <div className="bg-[#FFF0F2]/60 rounded-lg p-2 border border-[#DAC1C2]/20">
-            <span className="text-[11px] text-[#544244] block mb-0.5">Média Geral</span>
-            <span className="font-bold text-[#22191B] text-sm md:text-base leading-tight block font-mono">
+          <div className="bg-[#FFF0F2]/60 rounded-lg p-1.5 sm:p-2 border border-[#DAC1C2]/20 min-w-0 overflow-hidden">
+            <span className="text-[10px] sm:text-[11px] text-[#544244] block mb-0.5 truncate">Média Geral</span>
+            <span className="font-bold text-[#22191B] text-xs sm:text-sm md:text-base leading-tight block font-mono truncate">
               R$ {averageCostPerGram.toFixed(3).replace('.', ',')}/g
             </span>
-            <span className="text-[10px] text-[#544244] font-medium">fórmula ponderada</span>
+            <span className="text-[9px] sm:text-[10px] text-[#544244] font-medium block truncate">ponderada</span>
           </div>
 
-          <div className="bg-[#FFF0F2]/60 rounded-lg p-2 border border-[#DAC1C2]/20">
-            <span className="text-[11px] text-[#544244] block mb-0.5">Status Crítico</span>
-            <span className="font-bold text-[#8E4B49] text-sm md:text-base leading-tight block">
+          <div className="bg-[#FFF0F2]/60 rounded-lg p-1.5 sm:p-2 border border-[#DAC1C2]/20 min-w-0 overflow-hidden">
+            <span className="text-[10px] sm:text-[11px] text-[#544244] block mb-0.5 truncate">Status Crítico</span>
+            <span className="font-bold text-[#8E4B49] text-xs sm:text-sm md:text-base leading-tight block truncate">
               {criticalCount} Reposição
             </span>
-            <span className="text-[10px] text-[#8E4B49] font-medium flex items-center justify-center gap-0.5 mt-0.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#E79692] animate-pulse"></span>
-              Pistache
+            <span className="text-[9px] sm:text-[10px] text-[#8E4B49] font-medium flex items-center justify-center gap-0.5 mt-0.5 truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#E79692] animate-pulse shrink-0"></span>
+              <span className="truncate">Urgente</span>
             </span>
           </div>
         </div>
@@ -231,19 +231,19 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         className="bg-white rounded-xl p-2.5 border border-[#F58D99]/60 shadow-xs space-y-2"
       >
         <div className="flex items-center gap-2 pb-1.5 border-b border-[#FBEAEC]">
-          <span className="text-[#98434F] font-bold text-xs px-1.5 py-0.5 rounded bg-[#F58D99]/20 font-mono flex items-center gap-0.5">
+          <span className="text-[#98434F] font-bold text-xs px-1.5 py-0.5 rounded bg-[#F58D99]/20 font-mono flex items-center gap-0.5 shrink-0">
             <span className="material-symbols-outlined text-[13px]">functions</span> fx
           </span>
-          <span className="text-[11px] text-[#544244] font-mono truncate">
+          <span className="text-[11px] text-[#544244] font-mono truncate min-w-0">
             = CUSTO_PAGO / PESO_TOTAL_G
           </span>
-          <span className="ml-auto text-[10px] bg-[#62FAE3]/30 text-[#006B5F] px-1.5 py-0.5 rounded font-bold">
+          <span className="ml-auto text-[10px] bg-[#62FAE3]/30 text-[#006B5F] px-1.5 py-0.5 rounded font-bold shrink-0">
             Auto Calc
           </span>
         </div>
 
         <div className="grid grid-cols-12 gap-1.5 items-center">
-          <div className="col-span-5">
+          <div className="col-span-5 min-w-0">
             <input
               type="text"
               placeholder="Nome insumo..."
@@ -252,22 +252,22 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               className="w-full h-8 px-2 bg-[#FFF0F2] text-xs rounded-lg border border-[#DAC1C2]/30 text-[#22191B] placeholder:text-[#877273] focus:outline-none focus:ring-1 focus:ring-[#98434F]"
             />
           </div>
-          <div className="col-span-3">
+          <div className="col-span-3 min-w-0">
             <input
               type="text"
               placeholder="R$ Lote"
               value={quickCost}
               onChange={(e) => setQuickCost(e.target.value)}
-              className="w-full h-8 px-2 bg-[#FFF0F2] text-xs font-mono rounded-lg border border-[#DAC1C2]/30 text-[#22191B] text-right placeholder:text-[#877273] focus:outline-none focus:ring-1 focus:ring-[#98434F]"
+              className="w-full h-8 px-1.5 sm:px-2 bg-[#FFF0F2] text-xs font-mono rounded-lg border border-[#DAC1C2]/30 text-[#22191B] text-right placeholder:text-[#877273] focus:outline-none focus:ring-1 focus:ring-[#98434F]"
             />
           </div>
-          <div className="col-span-2">
+          <div className="col-span-2 min-w-0">
             <input
               type="text"
               placeholder="Peso g"
               value={quickWeight}
               onChange={(e) => setQuickWeight(e.target.value)}
-              className="w-full h-8 px-2 bg-[#FFF0F2] text-xs font-mono rounded-lg border border-[#DAC1C2]/30 text-[#22191B] text-right placeholder:text-[#877273] focus:outline-none focus:ring-1 focus:ring-[#98434F]"
+              className="w-full h-8 px-1.5 sm:px-2 bg-[#FFF0F2] text-xs font-mono rounded-lg border border-[#DAC1C2]/30 text-[#22191B] text-right placeholder:text-[#877273] focus:outline-none focus:ring-1 focus:ring-[#98434F]"
             />
           </div>
           <button
@@ -282,7 +282,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
       {/* Search Input & View Format Switcher */}
       <div className="flex items-center gap-2">
-        <div className="relative flex-1">
+        <div className="relative flex-1 min-w-0">
           <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[#877273] text-lg">
             search
           </span>
@@ -304,7 +304,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         </div>
 
         {/* View Toggle Button */}
-        <div className="flex items-center bg-white border border-[#DAC1C2]/40 rounded-xl p-0.5 shadow-xs">
+        <div className="flex items-center bg-white border border-[#DAC1C2]/40 rounded-xl p-0.5 shadow-xs shrink-0">
           <button
             onClick={() => setViewStyle('sheet')}
             title="Visualização em Planilha"
@@ -350,20 +350,20 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       {viewStyle === 'sheet' ? (
         <div className="bg-white border border-[#DAC1C2]/30 rounded-xl overflow-hidden shadow-xs">
           {/* Header da Planilha */}
-          <div className="bg-[#F5E4E7]/60 border-b border-[#DAC1C2]/30 grid grid-cols-12 text-[11px] font-bold text-[#544244] px-2 py-2 select-none">
-            <div className="col-span-4 flex items-center gap-1">
-              <span>INSUMO</span>
-              <span className="material-symbols-outlined text-xs text-[#98434F]">
+          <div className="bg-[#F5E4E7]/60 border-b border-[#DAC1C2]/30 grid grid-cols-12 text-[10px] sm:text-[11px] font-bold text-[#544244] px-2 py-2 select-none items-center">
+            <div className="col-span-4 flex items-center gap-0.5 min-w-0">
+              <span className="truncate">INSUMO</span>
+              <span className="material-symbols-outlined text-xs text-[#98434F] shrink-0">
                 arrow_drop_down
               </span>
             </div>
-            <div className="col-span-2 text-right pr-1">PAGO</div>
-            <div className="col-span-2 text-right pr-1 text-[#98434F] flex items-center justify-end gap-0.5">
-              <span className="font-mono">fx</span>
-              <span>R$/G</span>
+            <div className="col-span-2 text-right pr-1 truncate">PAGO</div>
+            <div className="col-span-2 text-right pr-1 text-[#98434F] flex items-center justify-end gap-0.5 min-w-0">
+              <span className="font-mono hidden sm:inline">fx</span>
+              <span className="truncate">R$/G</span>
             </div>
-            <div className="col-span-2 text-right pr-1">ESTOQUE</div>
-            <div className="col-span-2 text-center">AÇÕES</div>
+            <div className="col-span-2 text-right pr-1 truncate">ESTOQUE</div>
+            <div className="col-span-2 text-center truncate">AÇÕES</div>
           </div>
 
           {/* Linhas de Insumos */}
@@ -379,14 +379,14 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 <div
                   key={item.id}
                   onClick={() => onRestock(item)}
-                  className={`grid grid-cols-12 items-center px-2 py-2.5 transition-colors cursor-pointer group ${
+                  className={`grid grid-cols-12 items-center px-1.5 sm:px-2 py-2.5 transition-colors cursor-pointer group gap-0.5 ${
                     isCritical
                       ? 'bg-[#FFF3E6]/40 hover:bg-[#FFF3E6]/80 ring-1 ring-inset ring-[#E67E22]/30'
                       : 'hover:bg-[#FFF0F2]/40'
                   }`}
                 >
-                  <div className="col-span-4 pr-1">
-                    <div className="font-bold text-[#22191B] text-xs truncate flex items-center gap-1.5">
+                  <div className="col-span-4 pr-1 min-w-0 overflow-hidden">
+                    <div className="font-bold text-[#22191B] text-[11px] sm:text-xs truncate flex items-center gap-1">
                       <span
                         className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
                           isCritical ? 'bg-[#E67E22] animate-pulse' : 'bg-[#006B5F]'
@@ -394,18 +394,18 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       ></span>
                       <span className="truncate">{item.name}</span>
                     </div>
-                    <span className="text-[10px] text-[#544244] block truncate pl-3">
+                    <span className="text-[9px] sm:text-[10px] text-[#544244] block truncate pl-2.5">
                       {isCritical ? (
-                        <span className="text-[#E67E22] font-semibold flex items-center gap-0.5">
-                          <span className="material-symbols-outlined text-[10px]">warning</span>
-                          Reposição (mín {item.minStockThresholdGrams}g)
+                        <span className="text-[#E67E22] font-semibold flex items-center gap-0.5 truncate">
+                          <span className="material-symbols-outlined text-[10px] shrink-0">warning</span>
+                          <span className="truncate">Mín {item.minStockThresholdGrams}g</span>
                         </span>
                       ) : (
-                        <span>
+                        <span className="truncate block">
                           {item.brandOrSupplier}
                           {item.unitQuantity && item.unitVolumeGrams ? (
                             <span className="text-[#006B5F] font-medium ml-1">
-                              • {item.unitQuantity}un × {item.unitVolumeGrams}g
+                              • {item.unitQuantity}un×{item.unitVolumeGrams}g
                             </span>
                           ) : null}
                         </span>
@@ -413,37 +413,37 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     </span>
                   </div>
 
-                  <div className="col-span-2 text-right pr-1 font-mono text-[11px] text-[#544244]">
-                    <div>{formatBRL(item.lastBatchCost)}</div>
+                  <div className="col-span-2 text-right pr-0.5 sm:pr-1 font-mono text-[10px] sm:text-[11px] text-[#544244] min-w-0 overflow-hidden">
+                    <div className="truncate">{formatBRL(item.lastBatchCost)}</div>
                     {item.unitQuantity ? (
-                      <span className="text-[9px] text-[#006B5F] block font-mono">
-                        ({formatBRL(item.lastBatchCost / item.unitQuantity)}/un)
+                      <span className="text-[8px] sm:text-[9px] text-[#006B5F] block font-mono truncate">
+                        {formatBRL(item.lastBatchCost / item.unitQuantity)}/un
                       </span>
                     ) : null}
                   </div>
 
-                  <div className="col-span-2 text-right pr-1">
+                  <div className="col-span-2 text-right pr-0.5 sm:pr-1 min-w-0 overflow-hidden">
                     <span
-                      className={`font-mono font-bold text-[11px] px-1 py-0.5 rounded border inline-block ${
+                      className={`font-mono font-bold text-[9px] sm:text-[11px] px-1 py-0.5 rounded border inline-block max-w-full truncate ${
                         isCritical
                           ? 'bg-[#F58D99]/30 text-[#98434F] border-[#F58D99]/60 shadow-2xs'
                           : 'bg-[#F58D99]/20 text-[#98434F] border-[#F58D99]/40'
                       }`}
                     >
-                      R$ {item.costPerGram.toFixed(4).replace('.', ',')}
+                      {item.costPerGram.toFixed(4).replace('.', ',')}
                     </span>
                   </div>
 
-                  <div className="col-span-2 text-right pr-1">
+                  <div className="col-span-2 text-right pr-0.5 sm:pr-1 min-w-0 overflow-hidden">
                     <span
-                      className={`font-mono text-[11px] block ${
+                      className={`font-mono text-[10px] sm:text-[11px] block truncate ${
                         isCritical ? 'font-bold text-[#BA1A1A]' : 'font-semibold text-[#22191B]'
                       }`}
                     >
                       {formatGrams(item.stockGrams)}
                     </span>
                     <span
-                      className={`text-[10px] ${
+                      className={`text-[9px] sm:text-[10px] block truncate ${
                         isCritical ? 'text-[#BA1A1A] font-bold' : 'text-[#006B5F] font-medium'
                       }`}
                     >
@@ -453,24 +453,24 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
                   {/* Ações (Editar e Deletar) */}
                   <div
-                    className="col-span-2 flex items-center justify-center gap-1"
+                    className="col-span-2 flex items-center justify-center gap-0.5 sm:gap-1 min-w-0"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <button
                       type="button"
                       onClick={() => onRestock(item)}
                       title="Editar / Calibrar"
-                      className="w-7 h-7 rounded-lg hover:bg-[#FBEAEC] text-[#544244] hover:text-[#98434F] flex items-center justify-center transition-colors active:scale-95"
+                      className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg hover:bg-[#FBEAEC] text-[#544244] hover:text-[#98434F] flex items-center justify-center transition-colors active:scale-95 shrink-0"
                     >
-                      <span className="material-symbols-outlined text-base">edit</span>
+                      <span className="material-symbols-outlined text-sm sm:text-base">edit</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setIngredientToDelete(item)}
                       title="Excluir Insumo"
-                      className="w-7 h-7 rounded-lg hover:bg-[#FFDAD6] text-[#544244] hover:text-[#BA1A1A] flex items-center justify-center transition-colors active:scale-95"
+                      className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg hover:bg-[#FFDAD6] text-[#544244] hover:text-[#BA1A1A] flex items-center justify-center transition-colors active:scale-95 shrink-0"
                     >
-                      <span className="material-symbols-outlined text-base">delete</span>
+                      <span className="material-symbols-outlined text-sm sm:text-base">delete</span>
                     </button>
                   </div>
                 </div>
@@ -479,18 +479,18 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           </div>
 
           {/* Rodapé Somatório da Planilha */}
-          <div className="bg-[#F5E4E7]/80 px-2 py-2.5 grid grid-cols-12 items-center text-xs font-bold text-[#22191B] border-t-2 border-[#DAC1C2]/40">
-            <div className="col-span-4 flex items-center gap-1">
-              <span className="material-symbols-outlined text-sm text-[#98434F]">functions</span>
-              <span>TOTAL ({filtered.length} exibidos)</span>
+          <div className="bg-[#F5E4E7]/80 px-2 py-2.5 grid grid-cols-12 items-center text-[10px] sm:text-xs font-bold text-[#22191B] border-t-2 border-[#DAC1C2]/40 gap-0.5">
+            <div className="col-span-4 flex items-center gap-1 min-w-0">
+              <span className="material-symbols-outlined text-sm text-[#98434F] shrink-0">functions</span>
+              <span className="truncate">TOTAL ({filtered.length})</span>
             </div>
-            <div className="col-span-2 text-right pr-1 font-mono text-[#98434F]">
+            <div className="col-span-3 sm:col-span-2 text-right pr-1 font-mono text-[#98434F] truncate min-w-0">
               {formatBRL(filtered.reduce((sum, i) => sum + i.lastBatchCost, 0))}
             </div>
-            <div className="col-span-2 text-right pr-1 font-mono text-[#98434F] text-[11px]">
+            <div className="hidden sm:block sm:col-span-2 text-right pr-1 font-mono text-[#98434F] text-[11px] truncate min-w-0">
               Média: R$ {averageCostPerGram.toFixed(3).replace('.', ',')}
             </div>
-            <div className="col-span-2 text-right pr-1 font-mono text-[#22191B]">
+            <div className="col-span-3 sm:col-span-2 text-right pr-1 font-mono text-[#22191B] truncate min-w-0">
               {formatGrams(filtered.reduce((sum, i) => sum + i.stockGrams, 0))}
             </div>
             <div className="col-span-2"></div>
@@ -509,22 +509,22 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             return (
               <article
                 key={item.id}
-                className={`bg-white border rounded-xl p-3.5 shadow-xs hover:shadow-md transition-shadow ${
+                className={`bg-white border rounded-xl p-3.5 shadow-xs hover:shadow-md transition-shadow overflow-hidden ${
                   isCritical ? 'border-2 border-[#F58D99]/60' : 'border-[#DAC1C2]/30'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-10 h-10 rounded-xl bg-[#FFF0F2] flex items-center justify-center text-[#98434F] border border-[#DAC1C2]/20">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <div className="w-10 h-10 rounded-xl bg-[#FFF0F2] flex items-center justify-center text-[#98434F] border border-[#DAC1C2]/20 shrink-0">
                       <span className="material-symbols-outlined text-xl">
                         {item.category === 'Laticínios' ? 'local_drink' : 'egg_alt'}
                       </span>
                     </div>
-                    <div>
-                      <div className="flex items-center gap-1.5">
-                        <h3 className="text-xs md:text-sm font-bold text-[#22191B]">{item.name}</h3>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <h3 className="text-xs md:text-sm font-bold text-[#22191B] truncate">{item.name}</h3>
                         <span
-                          className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                          className={`text-[10px] px-2 py-0.5 rounded-full font-bold shrink-0 ${
                             isCritical
                               ? 'bg-[#FFF3E6] text-[#E67E22]'
                               : 'bg-[#E6FAF7] text-[#006B5F]'
@@ -533,7 +533,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                           {isCritical ? 'Nível Baixo' : 'Normal'}
                         </span>
                       </div>
-                      <p className="text-xs text-[#544244]">
+                      <p className="text-xs text-[#544244] truncate">
                         {item.category} • {item.brandOrSupplier}
                         {item.unitQuantity && item.unitVolumeGrams ? (
                           <span className="text-[#006B5F] font-semibold ml-1">
@@ -544,10 +544,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     </div>
                   </div>
 
-                  <div className="bg-[#FFF0F2] text-right px-2.5 py-1.5 rounded-lg border border-[#DAC1C2]/20">
+                  <div className="bg-[#FFF0F2] text-right px-2 py-1.5 rounded-lg border border-[#DAC1C2]/20 shrink-0">
                     <span className="text-[10px] text-[#544244] block leading-none">Custo/g</span>
-                    <span className="text-xs font-bold text-[#98434F] block mt-0.5 font-mono">
-                      R$ {item.costPerGram.toFixed(4).replace('.', ',')}/g
+                    <span className="text-[11px] sm:text-xs font-bold text-[#98434F] block mt-0.5 font-mono">
+                      R$ {item.costPerGram.toFixed(4).replace('.', ',')}
                     </span>
                   </div>
                 </div>

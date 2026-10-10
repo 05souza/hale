@@ -183,22 +183,22 @@ export const CostingView: React.FC<CostingViewProps> = ({
             </div>
 
             {/* Key Batch Metrics Grid */}
-            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#F5E4E7]">
-              <div className="bg-[#FFF0F2] rounded-lg p-2 text-center">
-                <span className="text-[10px] text-[#544244] block">Custo Insumo</span>
-                <span className="text-xs font-bold text-[#98434F] font-mono">
-                  R$ 0,0138<span className="text-[10px] font-normal text-[#544244]">/g</span>
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-2 pt-2 border-t border-[#F5E4E7]">
+              <div className="bg-[#FFF0F2] rounded-lg p-1.5 sm:p-2 text-center min-w-0 overflow-hidden">
+                <span className="text-[10px] text-[#544244] block truncate">Custo Insumo</span>
+                <span className="text-[11px] sm:text-xs font-bold text-[#98434F] font-mono block truncate">
+                  R$ 0,0138<span className="text-[9px] font-normal text-[#544244]">/g</span>
                 </span>
               </div>
-              <div className="bg-[#FFF0F2] rounded-lg p-2 text-center">
-                <span className="text-[10px] text-[#544244] block">Overrun Real</span>
-                <span className="text-xs font-bold text-[#22191B] font-mono">
+              <div className="bg-[#FFF0F2] rounded-lg p-1.5 sm:p-2 text-center min-w-0 overflow-hidden">
+                <span className="text-[10px] text-[#544244] block truncate">Overrun Real</span>
+                <span className="text-[11px] sm:text-xs font-bold text-[#22191B] font-mono block truncate">
                   {selectedRecipe.realOverrunPercentage || 34.2}%
                 </span>
               </div>
-              <div className="bg-[#FFF0F2] rounded-lg p-2 text-center">
-                <span className="text-[10px] text-[#544244] block">Temp. Cuba</span>
-                <span className="text-xs font-bold text-[#006B5F] font-mono">
+              <div className="bg-[#FFF0F2] rounded-lg p-1.5 sm:p-2 text-center min-w-0 overflow-hidden">
+                <span className="text-[10px] text-[#544244] block truncate">Temp. Cuba</span>
+                <span className="text-[11px] sm:text-xs font-bold text-[#006B5F] font-mono block truncate">
                   {selectedRecipe.targetTempCelsius || -13.5}°C
                 </span>
               </div>
@@ -1079,26 +1079,26 @@ export const CostingView: React.FC<CostingViewProps> = ({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 bg-[#FFF8F8] p-2 rounded-lg border border-[#DAC1C2]/20 text-xs text-center font-mono">
-                  <div>
-                    <span className="text-[10px] text-[#877273] block font-sans">Custo CPV</span>
-                    <span className="text-[#877273] line-through text-[11px]">
+                <div className="grid grid-cols-3 gap-1.5 sm:gap-2 bg-[#FFF8F8] p-2 rounded-lg border border-[#DAC1C2]/20 text-xs text-center font-mono">
+                  <div className="min-w-0 overflow-hidden">
+                    <span className="text-[10px] text-[#877273] block font-sans truncate">Custo CPV</span>
+                    <span className="text-[#877273] line-through text-[10px] sm:text-[11px] block truncate">
                       {formatBRL(prod.costBefore)}
                     </span>
-                    <span className="font-bold text-[#BA1A1A] block">
+                    <span className="font-bold text-[#BA1A1A] text-[11px] sm:text-xs block truncate">
                       {formatBRL(prod.costAfter)}
                     </span>
                   </div>
-                  <div>
-                    <span className="text-[10px] text-[#877273] block font-sans">Margem Líq.</span>
-                    <span className="text-[#877273] text-[11px] block">{prod.marginBefore}%</span>
-                    <span className="font-bold text-[#22191B] block">{prod.marginAfter}%</span>
+                  <div className="min-w-0 overflow-hidden">
+                    <span className="text-[10px] text-[#877273] block font-sans truncate">Margem Líq.</span>
+                    <span className="text-[#877273] text-[10px] sm:text-[11px] block truncate">{prod.marginBefore}%</span>
+                    <span className="font-bold text-[#22191B] text-[11px] sm:text-xs block truncate">{prod.marginAfter}%</span>
                   </div>
-                  <div>
-                    <span className="text-[10px] text-[#006B5F] block font-sans font-bold">
-                      Preço Sugerido
+                  <div className="min-w-0 overflow-hidden">
+                    <span className="text-[10px] text-[#006B5F] block font-sans font-bold truncate">
+                      Sugerido
                     </span>
-                    <span className="text-sm font-bold text-[#006B5F] block mt-1">
+                    <span className="text-xs sm:text-sm font-bold text-[#006B5F] block mt-1 truncate">
                       {formatBRL(prod.suggestedPrice)}
                     </span>
                   </div>

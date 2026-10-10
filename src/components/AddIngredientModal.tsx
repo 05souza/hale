@@ -284,10 +284,10 @@ export const AddIngredientModal: React.FC<AddIngredientModalProps> = ({
               Preencha para calcular o volume total multiplicando a quantidade pelo peso unitário (ex: 30 caixas de 200g). Caso não informe, use os campos diretos abaixo.
             </p>
 
-            <div className="grid grid-cols-12 gap-2 items-end">
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-2 items-end">
               {/* Quantidade */}
-              <div className="col-span-4">
-                <label className="font-bold text-[#22191B] block mb-1 text-[11px]">
+              <div className="min-w-0">
+                <label className="font-bold text-[#22191B] block mb-1 text-[10px] sm:text-[11px] truncate">
                   Qtde Comprada
                 </label>
                 <input
@@ -296,14 +296,14 @@ export const AddIngredientModal: React.FC<AddIngredientModalProps> = ({
                   value={packageQty}
                   onChange={(e) => handlePackageQtyChange(e.target.value)}
                   placeholder="ex: 30"
-                  className="w-full h-10 px-2.5 bg-white border border-[#DAC1C2]/60 rounded-lg text-[#22191B] font-mono font-bold focus:ring-1 focus:ring-[#98434F] outline-none text-center shadow-2xs"
+                  className="w-full h-10 px-2 bg-white border border-[#DAC1C2]/60 rounded-lg text-[#22191B] font-mono font-bold focus:ring-1 focus:ring-[#98434F] outline-none text-center shadow-2xs"
                 />
               </div>
 
               {/* Volume por unidade */}
-              <div className="col-span-4">
-                <label className="font-bold text-[#22191B] block mb-1 text-[11px]">
-                  Vol/Peso Unit. (g)
+              <div className="min-w-0">
+                <label className="font-bold text-[#22191B] block mb-1 text-[10px] sm:text-[11px] truncate">
+                  Peso Unit. (g)
                 </label>
                 <input
                   type="text"
@@ -311,24 +311,24 @@ export const AddIngredientModal: React.FC<AddIngredientModalProps> = ({
                   value={unitVolume}
                   onChange={(e) => handleUnitVolumeChange(e.target.value)}
                   placeholder="ex: 200"
-                  className="w-full h-10 px-2.5 bg-white border border-[#DAC1C2]/60 rounded-lg text-[#22191B] font-mono font-bold focus:ring-1 focus:ring-[#98434F] outline-none text-center shadow-2xs"
+                  className="w-full h-10 px-2 bg-white border border-[#DAC1C2]/60 rounded-lg text-[#22191B] font-mono font-bold focus:ring-1 focus:ring-[#98434F] outline-none text-center shadow-2xs"
                 />
               </div>
 
               {/* Tipo de Embalagem */}
-              <div className="col-span-4">
-                <label className="font-bold text-[#22191B] block mb-1 text-[11px]">
+              <div className="min-w-0">
+                <label className="font-bold text-[#22191B] block mb-1 text-[10px] sm:text-[11px] truncate">
                   Embalagem
                 </label>
                 <select
                   value={packageType}
                   onChange={(e) => setPackageType(e.target.value)}
-                  className="w-full h-10 px-2 bg-white border border-[#DAC1C2]/60 rounded-lg text-[#22191B] font-medium focus:ring-1 focus:ring-[#98434F] outline-none text-xs shadow-2xs"
+                  className="w-full h-10 px-1.5 bg-white border border-[#DAC1C2]/60 rounded-lg text-[#22191B] font-medium focus:ring-1 focus:ring-[#98434F] outline-none text-[11px] sm:text-xs shadow-2xs"
                 >
                   <option value="Caixas">Caixas (cx)</option>
                   <option value="Pacotes">Pacotes (pct)</option>
                   <option value="Latas">Latas</option>
-                  <option value="Garrafas">Garrafas / Galões</option>
+                  <option value="Garrafas">Garrafas</option>
                   <option value="Baldes">Baldes</option>
                   <option value="Potes">Potes</option>
                   <option value="Unidades">Unidades</option>
