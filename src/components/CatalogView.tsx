@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { Ingredient, ProductionBatchLog, Recipe } from '../types';
 import { formatBRL } from '../utils/gelatoMath';
 import { NutritionalLabelModal } from './NutritionalLabelModal';
+import { EditProductPriceModal } from './EditProductPriceModal';
 
 interface CatalogViewProps {
   onNavigateToBatches: (recipeId?: string) => void;
@@ -39,6 +40,10 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
   const [editingRecipeName, setEditingRecipeName] = useState<string>('');
   const [recipeToDelete, setRecipeToDelete] = useState<Recipe | null>(null);
   const [nutritionRecipe, setNutritionRecipe] = useState<Recipe | null>(null);
+
+  // Price & Details Adjustment Modal State
+  const [priceEditingRecipe, setPriceEditingRecipe] = useState<Recipe | null>(null);
+  const [isPriceModalOpen, setIsPriceModalOpen] = useState(false);
 
   const inventoryMap = useMemo(() => {
     const map: Record<string, Ingredient> = {};
@@ -103,6 +108,18 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
     });
     setEditingRecipeId(null);
     showToast(`Nome alterado para "${editingRecipeName.trim()}" no catálogo!`);
+  };
+
+  const handleOpenPriceModal = (rec: Recipe) => {
+    setPriceEditingRecipe(rec);
+    setIsPriceModalOpen(true);
+  };
+
+  const handleSaveRecipePrice = (updated: Recipe) => {
+    onUpdateRecipe(updated);
+    showToast(`Preço de "${updated.name}" atualizado para ${formatBRL(updated.targetPortionPrice || 0)}!`);
+    setIsPriceModalOpen(false);
+    setPriceEditingRecipe(null);
   };
 
   const handleConfirmDeleteRecipe = () => {
@@ -486,15 +503,25 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                       </div>
                     </div>
 
-                    {/* Preço e Margem */}
-                    <div className="text-right flex-shrink-0">
-                      <span className="text-sm font-bold text-[#22191B] font-mono block">
-                        {formatBRL(rec.targetPortionPrice || 16.0)}
-                      </span>
-                      <span className="text-[10px] text-[#006B5F] font-bold bg-[#E6FAF7] px-1.5 py-0.5 rounded">
+                    {/* Preço e Margem (Interativo para ajuste) */}
+                    <button
+                      type="button"
+                      onClick={() => handleOpenPriceModal(rec)}
+                      className="group/price text-right flex-shrink-0 p-1.5 -mr-1.5 rounded-lg hover:bg-[#FFF0F2] transition-colors border border-transparent hover:border-[#DAC1C2]/40"
+                      title="Clique para ajustar o preço de venda e margem"
+                    >
+                      <div className="flex items-center justify-end gap-1">
+                        <span className="text-sm font-bold text-[#22191B] font-mono group-hover/price:text-[#98434F]">
+                          {formatBRL(rec.targetPortionPrice || 16.0)}
+                        </span>
+                        <span className="material-symbols-outlined text-xs text-[#877273] opacity-0 group-hover/price:opacity-100 transition-opacity">
+                          edit
+                        </span>
+                      </div>
+                      <span className="text-[10px] text-[#006B5F] font-bold bg-[#E6FAF7] px-1.5 py-0.5 rounded block mt-0.5">
                         {margin}% margem
                       </span>
-                    </div>
+                    </button>
                   </div>
 
                   {/* Detalhes Técnicos Rápidos */}
@@ -528,6 +555,15 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                     </button>
 
                     <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenPriceModal(rec)}
+                        className="px-3 py-1 rounded-full bg-[#98434F] text-white hover:brightness-110 text-xs font-bold transition-all flex items-center gap-1 active:scale-95 shadow-2xs"
+                        title="Ajustar Preço de Venda e Margem"
+                      >
+                        <span className="material-symbols-outlined text-xs">tune</span>
+                        <span>Ajustar Preço</span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => handleStartEditRecipe(rec)}
@@ -799,6 +835,18 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
         isOpen={Boolean(nutritionRecipe)}
         onClose={() => setNutritionRecipe(null)}
         recipe={nutritionRecipe}
+        inventoryMap={inventoryMap}
+      />
+
+      {/* Modal para Ajustar Preço de Venda do Gelato */}
+      <EditProductPriceModal
+        isOpen={isPriceModalOpen}
+        onClose={() => {
+          setIsPriceModalOpen(false);
+          setPriceEditingRecipe(null);
+        }}
+        recipe={priceEditingRecipe}
+        onSave={handleSaveRecipePrice}
         inventoryMap={inventoryMap}
       />
     </div>

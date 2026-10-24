@@ -1,5 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Employee, FixedCostItem } from '../types';
+import {
+  PRESET_STAFF_AVATARS,
+  compressAndResizeImage,
+  DEFAULT_AVATAR,
+} from '../utils/imageUtils';
 
 interface AddEmployeeModalProps {
   isOpen: boolean;
@@ -16,8 +21,35 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
   const [role, setRole] = useState('Gelatiere (Produção)');
   const [shift, setShift] = useState('Turno Manhã (07h - 15h)');
   const [salary, setSalary] = useState('2800.00');
+  const [avatarUrl, setAvatarUrl] = useState(PRESET_STAFF_AVATARS[0].url);
+  const [showPresets, setShowPresets] = useState(false);
+  const [isProcessingImage, setIsProcessingImage] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   if (!isOpen) return null;
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadError(null);
+    setIsProcessingImage(true);
+
+    try {
+      const resizedBase64 = await compressAndResizeImage(file, 280, 0.85);
+      setAvatarUrl(resizedBase64);
+      setShowPresets(false);
+    } catch (err: any) {
+      setUploadError(err?.message || 'Falha ao processar imagem.');
+    } finally {
+      setIsProcessingImage(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,19 +62,23 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
       shift: shift.trim(),
       hireDate: new Date().toLocaleDateString('pt-BR'),
       baseSalaryWithTaxes: parseFloat(salary.replace(',', '.')) || 2500,
-      avatarUrl:
-        'https://lh3.googleusercontent.com/aida-public/AB6AXuAZ31A_OmSEVJZmkO-xoKVumzPwuYXIIEaDqq8NrhXPDSojV-DTOAALbc96d6JKA47eyyrOZtZN59xnuEpLq67OKE67upiO6PnqZTEQFuPLxRgs3J3QPaLGc3a_-V7IbMLzC3FVpbRp8pjVZQTSfksBb5rexvxlfXJmQ0Udu00Lhq0DXklzYbG-QQvxWBNZc8SAcbCFvkdVbY02rPmJOYIquzfJMTA75Dr0y9YhqIywiRbztvKLm8kQ',
+      avatarUrl: avatarUrl || DEFAULT_AVATAR,
       status: 'Ativo',
     };
 
     onSave(newEmp);
     onClose();
+    // Reset state
+    setName('');
+    setSalary('2800.00');
+    setAvatarUrl(PRESET_STAFF_AVATARS[0].url);
+    setShowPresets(false);
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
-      <div className="bg-[#FFF8F8] border border-[#DAC1C2]/40 rounded-2xl w-full max-w-sm overflow-hidden flex flex-col shadow-2xl">
-        <div className="p-4 border-b border-[#DAC1C2]/30 flex items-center justify-between bg-[#FFF0F2]">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/40 backdrop-blur-xs overflow-y-auto">
+      <div className="bg-[#FFF8F8] border border-[#DAC1C2]/40 rounded-2xl w-full max-w-md overflow-hidden flex flex-col shadow-2xl my-auto animate-in fade-in zoom-in-95 max-h-[92vh]">
+        <div className="p-3.5 sm:p-4 border-b border-[#DAC1C2]/30 flex items-center justify-between bg-[#FFF0F2]">
           <div className="flex items-center gap-2">
             <span className="material-symbols-outlined text-[#98434F]">person_add</span>
             <h3 className="font-bold text-[#22191B] text-base">Cadastrar Colaborador</h3>
@@ -55,7 +91,83 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-4 space-y-3 text-xs">
+        <form onSubmit={handleSubmit} className="p-4 space-y-3.5 text-xs overflow-y-auto">
+          {/* Avatar selection & upload */}
+          <div className="bg-white p-3 rounded-xl border border-[#DAC1C2]/40 shadow-xs flex items-center gap-3">
+            <div
+              className="relative group cursor-pointer flex-shrink-0"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <div className="w-14 h-14 rounded-xl overflow-hidden bg-[#F5E4E7] border border-[#98434F]/30 flex items-center justify-center shadow-2xs">
+                {avatarUrl ? (
+                  <img src={avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
+                ) : (
+                  <span className="material-symbols-outlined text-2xl text-[#98434F]">person</span>
+                )}
+              </div>
+              <div className="absolute -bottom-1 -right-1 w-5 h-5 bg-[#98434F] text-white rounded-full flex items-center justify-center shadow-xs">
+                <span className="material-symbols-outlined text-[10px]">photo_camera</span>
+              </div>
+              {isProcessingImage && (
+                <div className="absolute inset-0 bg-black/40 rounded-xl flex items-center justify-center text-white">
+                  <span className="material-symbols-outlined text-sm animate-spin">progress_activity</span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex-1 space-y-1">
+              <span className="font-bold text-[#22191B] block text-xs">Foto de Perfil</span>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="px-2.5 py-1 rounded-md bg-[#98434F] text-white text-[11px] font-bold hover:brightness-105 active:scale-95 flex items-center gap-1"
+                >
+                  <span className="material-symbols-outlined text-xs">upload</span>
+                  Carregar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowPresets(!showPresets)}
+                  className="px-2.5 py-1 rounded-md border border-[#DAC1C2] text-[#544244] hover:bg-[#FBEAEC] text-[11px] font-bold flex items-center gap-1"
+                >
+                  <span className="material-symbols-outlined text-xs">face</span>
+                  Galeria
+                </button>
+              </div>
+              {uploadError && <p className="text-[10px] text-[#BA1A1A]">{uploadError}</p>}
+            </div>
+
+            <input
+              type="file"
+              ref={fileInputRef}
+              accept="image/*"
+              onChange={handleFileChange}
+              className="hidden"
+            />
+          </div>
+
+          {/* Quick preset gallery if expanded */}
+          {showPresets && (
+            <div className="bg-[#FFF0F2] p-2.5 rounded-xl border border-[#DAC1C2]/50 grid grid-cols-4 gap-1.5 animate-in fade-in">
+              {PRESET_STAFF_AVATARS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => {
+                    setAvatarUrl(p.url);
+                    setShowPresets(false);
+                  }}
+                  className={`rounded-lg overflow-hidden border p-0.5 ${
+                    avatarUrl === p.url ? 'border-[#98434F] ring-1 ring-[#98434F]' : 'border-transparent'
+                  }`}
+                >
+                  <img src={p.url} alt={p.label} className="w-full aspect-square object-cover rounded" />
+                </button>
+              ))}
+            </div>
+          )}
+
           <div>
             <label className="font-bold text-[#22191B] block mb-1">Nome Completo *</label>
             <input
@@ -80,6 +192,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
               <option value="Atendimento & Balcão">Atendimento & Balcão</option>
               <option value="Atendente & Barista">Atendente & Barista</option>
               <option value="Gerente de Loja">Gerente de Loja</option>
+              <option value="Auxiliar de Cozinha">Auxiliar de Cozinha</option>
             </select>
           </div>
 
@@ -116,8 +229,9 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-full bg-[#98434F] text-white text-xs font-bold shadow-xs active:scale-95"
+              className="px-5 py-2 rounded-full bg-[#98434F] text-white text-xs font-bold shadow-xs active:scale-95 flex items-center gap-1"
             >
+              <span className="material-symbols-outlined text-xs">add</span>
               Cadastrar
             </button>
           </div>

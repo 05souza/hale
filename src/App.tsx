@@ -255,8 +255,50 @@ export default function App() {
   };
 
   // Handlers for finance & bills
-  const handleSaveTransaction = (newBill: FinancialBill) => {
-    setBills((prev) => [newBill, ...prev]);
+  const handleSaveBill = (savedBill: FinancialBill) => {
+    setBills((prev) => {
+      const exists = prev.some((b) => b.id === savedBill.id);
+      if (exists) {
+        return prev.map((b) => (b.id === savedBill.id ? savedBill : b));
+      }
+      return [savedBill, ...prev];
+    });
+  };
+
+  const handleDeleteBill = (billId: string) => {
+    setBills((prev) => prev.filter((b) => b.id !== billId));
+  };
+
+  const handleSaveTransaction = handleSaveBill;
+
+  // Handlers for employees
+  const handleSaveEmployee = (emp: Employee) => {
+    setEmployees((prev) => {
+      const exists = prev.some((e) => e.id === emp.id);
+      if (exists) {
+        return prev.map((e) => (e.id === emp.id ? emp : e));
+      }
+      return [...prev, emp];
+    });
+  };
+
+  const handleDeleteEmployee = (empId: string) => {
+    setEmployees((prev) => prev.filter((e) => e.id !== empId));
+  };
+
+  // Handlers for fixed costs (DRE)
+  const handleSaveFixedCost = (cost: FixedCostItem) => {
+    setFixedCosts((prev) => {
+      const exists = prev.some((c) => c.id === cost.id);
+      if (exists) {
+        return prev.map((c) => (c.id === cost.id ? cost : c));
+      }
+      return [...prev, cost];
+    });
+  };
+
+  const handleDeleteFixedCost = (costId: string) => {
+    setFixedCosts((prev) => prev.filter((c) => c.id !== costId));
   };
 
   const handlePayBill = (billId: string) => {
@@ -298,6 +340,21 @@ export default function App() {
   const handleOpenRestockModal = (ing: Ingredient) => {
     setEditingIngredient(ing);
     setIsAddIngredientOpen(true);
+  };
+
+  // Formats handlers
+  const handleSaveFormat = (savedFormat: SalesFormat) => {
+    setFormats((prev) => {
+      const exists = prev.some((f) => f.id === savedFormat.id);
+      if (exists) {
+        return prev.map((f) => (f.id === savedFormat.id ? savedFormat : f));
+      }
+      return [...prev, savedFormat];
+    });
+  };
+
+  const handleDeleteFormat = (formatId: string) => {
+    setFormats((prev) => prev.filter((f) => f.id !== formatId));
   };
 
   // Add new format simulator
@@ -410,6 +467,14 @@ export default function App() {
               onPayBill={handlePayBill}
               onWhatsAppCharge={handleWhatsAppCharge}
               onSimulateNewFormat={handleSimulateNewFormat}
+              onSaveFormat={handleSaveFormat}
+              onDeleteFormat={handleDeleteFormat}
+              onSaveEmployee={handleSaveEmployee}
+              onDeleteEmployee={handleDeleteEmployee}
+              onSaveFixedCost={handleSaveFixedCost}
+              onDeleteFixedCost={handleDeleteFixedCost}
+              onSaveBill={handleSaveBill}
+              onDeleteBill={handleDeleteBill}
             />
           )}
         </main>
