@@ -30,6 +30,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
   const categories = [
     'Todos',
+    'Água',
     'Laticínios',
     'Açúcares/Bases',
     'Pastas & Sabores',
@@ -645,7 +646,15 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <div className="w-10 h-10 rounded-xl bg-[#FFF0F2] flex items-center justify-center text-[#98434F] border border-[#DAC1C2]/20 shrink-0">
                       <span className="material-symbols-outlined text-xl">
-                        {item.category === 'Laticínios' ? 'local_drink' : 'egg_alt'}
+                        {item.category === 'Água'
+                          ? 'water_drop'
+                          : item.category === 'Laticínios'
+                          ? 'local_drink'
+                          : item.category === 'Frutas'
+                          ? 'nutrition'
+                          : item.category === 'Embalagens'
+                          ? 'takeout_dining'
+                          : 'egg_alt'}
                       </span>
                     </div>
                     <div className="min-w-0 flex-1">

@@ -21,6 +21,9 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
   const [role, setRole] = useState('Gelatiere (Produção)');
   const [shift, setShift] = useState('Turno Manhã (07h - 15h)');
   const [salary, setSalary] = useState('2800.00');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('123');
+  const [roleType, setRoleType] = useState<'admin' | 'padrao'>('padrao');
   const [avatarUrl, setAvatarUrl] = useState(PRESET_STAFF_AVATARS[0].url);
   const [showPresets, setShowPresets] = useState(false);
   const [isProcessingImage, setIsProcessingImage] = useState(false);
@@ -55,6 +58,10 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
     e.preventDefault();
     if (!name.trim()) return;
 
+    const generatedUsername =
+      username.trim().toLowerCase() ||
+      name.trim().toLowerCase().split(' ')[0].replace(/[^a-z0-9]/g, '');
+
     const newEmp: Employee = {
       id: 'emp-' + Date.now(),
       name: name.trim(),
@@ -64,12 +71,18 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
       baseSalaryWithTaxes: parseFloat(salary.replace(',', '.')) || 2500,
       avatarUrl: avatarUrl || DEFAULT_AVATAR,
       status: 'Ativo',
+      username: generatedUsername,
+      password: password.trim() || '123',
+      roleType,
     };
 
     onSave(newEmp);
     onClose();
     // Reset state
     setName('');
+    setUsername('');
+    setPassword('123');
+    setRoleType('padrao');
     setSalary('2800.00');
     setAvatarUrl(PRESET_STAFF_AVATARS[0].url);
     setShowPresets(false);
@@ -217,6 +230,67 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
               placeholder="2800.00"
               className="w-full h-10 px-3 bg-white border border-[#DAC1C2]/50 rounded-lg text-[#22191B] font-mono focus:ring-1 focus:ring-[#98434F] outline-none"
             />
+          </div>
+
+          {/* Dados de Acesso ao Sistema */}
+          <div className="p-3 bg-[#FFF0F2] rounded-xl border border-[#DAC1C2]/50 space-y-2.5">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-[#98434F]">
+              <span className="material-symbols-outlined text-sm">vpn_key</span>
+              <span>Acesso ao Sistema (Login)</span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="font-bold text-[#22191B] block mb-1 text-[11px]">Usuário *</label>
+                <input
+                  type="text"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s+/g, ''))}
+                  placeholder="ex: juliana"
+                  className="w-full h-9 px-2.5 bg-white border border-[#DAC1C2]/50 rounded-lg text-[#22191B] text-xs focus:ring-1 focus:ring-[#98434F] outline-none font-mono"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-[#22191B] block mb-1 text-[11px]">Senha *</label>
+                <input
+                  type="text"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="123"
+                  className="w-full h-9 px-2.5 bg-white border border-[#DAC1C2]/50 rounded-lg text-[#22191B] text-xs focus:ring-1 focus:ring-[#98434F] outline-none font-mono"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="font-bold text-[#22191B] block mb-1 text-[11px]">Tipo de Usuário *</label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRoleType('padrao')}
+                  className={`p-2 rounded-lg border text-left transition-all ${
+                    roleType === 'padrao'
+                      ? 'bg-white border-[#98434F] ring-1 ring-[#98434F] text-[#98434F]'
+                      : 'bg-white/60 border-[#DAC1C2]/40 text-[#544244] hover:bg-white'
+                  }`}
+                >
+                  <span className="font-bold block text-xs">Padrão</span>
+                  <span className="text-[10px] text-[#877273] block mt-0.5">Sem acesso a DRE/Folha</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRoleType('admin')}
+                  className={`p-2 rounded-lg border text-left transition-all ${
+                    roleType === 'admin'
+                      ? 'bg-white border-[#98434F] ring-1 ring-[#98434F] text-[#98434F]'
+                      : 'bg-white/60 border-[#DAC1C2]/40 text-[#544244] hover:bg-white'
+                  }`}
+                >
+                  <span className="font-bold block text-xs">Administrador</span>
+                  <span className="text-[10px] text-[#877273] block mt-0.5">Acesso completo</span>
+                </button>
+              </div>
+            </div>
           </div>
 
           <div className="pt-2 flex justify-end gap-2 border-t border-[#DAC1C2]/30">

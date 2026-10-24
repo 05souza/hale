@@ -61,6 +61,18 @@ export interface DetailedGelatoBalance {
 export const getIngredientNutritionalProfile = (ing: Ingredient) => {
   const name = ing.name.toLowerCase();
 
+  // Water / Água has 100% water and 0% solids
+  if (ing.category === 'Água' || name.includes('água') || name.includes('agua')) {
+    return {
+      fat: ing.fatPercentage ?? 0,
+      sugars: ing.sugarsPercentage ?? 0,
+      msnf: ing.msnfPercentage ?? 0,
+      solids: ing.solidsPercentage ?? 0,
+      water: ing.waterPercentage ?? 100,
+      isStabilizer: false,
+    };
+  }
+
   // 1. Fat %
   let fat = ing.fatPercentage ?? 0;
   if (fat === 0) {

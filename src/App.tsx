@@ -9,6 +9,7 @@ import {
   FinancialBill,
   ProductionBatchLog,
   SensitivityScenario,
+  AuthUser,
 } from './types';
 import {
   INITIAL_INGREDIENTS,
@@ -32,6 +33,7 @@ import { AddIngredientModal } from './components/AddIngredientModal';
 import { AddRecipeModal } from './components/AddRecipeModal';
 import { AddTransactionModal } from './components/AddTransactionModal';
 import { AddEmployeeModal, AddFixedCostModal } from './components/AddEmployeeModal';
+import { LoginView } from './components/LoginView';
 
 export default function App() {
   // Navigation State
@@ -42,7 +44,25 @@ export default function App() {
   // App Data with LocalStorage Persistence
   const [ingredients, setIngredients] = useState<Ingredient[]>(() => {
     const saved = localStorage.getItem('halehana_ingredients');
-    return saved ? JSON.parse(saved) : INITIAL_INGREDIENTS;
+    if (saved) {
+      try {
+        const parsed: Ingredient[] = JSON.parse(saved);
+        const hasWater = parsed.some(
+          (i) =>
+            i.id === 'ing-agua' ||
+            i.name.toLowerCase().includes('água') ||
+            i.name.toLowerCase().includes('agua')
+        );
+        if (!hasWater) {
+          const waterIng = INITIAL_INGREDIENTS.find((i) => i.id === 'ing-agua');
+          if (waterIng) return [waterIng, ...parsed];
+        }
+        return parsed;
+      } catch {
+        return INITIAL_INGREDIENTS;
+      }
+    }
+    return INITIAL_INGREDIENTS;
   });
 
   const [recipes, setRecipes] = useState<Recipe[]>(() => {
@@ -67,8 +87,49 @@ export default function App() {
 
   const [employees, setEmployees] = useState<Employee[]>(() => {
     const saved = localStorage.getItem('halehana_employees');
-    return saved ? JSON.parse(saved) : INITIAL_EMPLOYEES;
+    if (saved) {
+      try {
+        const parsed: Employee[] = JSON.parse(saved);
+        // Ensure credentials exist for all stored employees
+        return parsed.map((e) => {
+          const initMatch = INITIAL_EMPLOYEES.find((ie) => ie.id === e.id);
+          return {
+            ...e,
+            username:
+              e.username ||
+              initMatch?.username ||
+              e.name.toLowerCase().split(' ')[0].replace(/[^a-z0-9]/g, ''),
+            password: e.password || initMatch?.password || '123',
+            roleType:
+              e.roleType ||
+              initMatch?.roleType ||
+              (e.role.toLowerCase().includes('maestro') || e.role.toLowerCase().includes('gerente')
+                ? 'admin'
+                : 'padrao'),
+          };
+        });
+      } catch {
+        return INITIAL_EMPLOYEES;
+      }
+    }
+    return INITIAL_EMPLOYEES;
   });
+
+  // Authentication State
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(() => {
+    const saved = localStorage.getItem('halehana_auth_user');
+    return saved ? JSON.parse(saved) : null;
+  });
+
+  const handleLogin = (user: AuthUser) => {
+    setCurrentUser(user);
+    localStorage.setItem('halehana_auth_user', JSON.stringify(user));
+  };
+
+  const handleLogout = () => {
+    setCurrentUser(null);
+    localStorage.removeItem('halehana_auth_user');
+  };
 
   const [bills, setBills] = useState<FinancialBill[]>(() => {
     const saved = localStorage.getItem('halehana_bills');
@@ -280,10 +341,27 @@ export default function App() {
       }
       return [...prev, emp];
     });
+
+    // If the saved employee is currently logged in, update session
+    if (currentUser && currentUser.id === emp.id) {
+      const updatedAuth: AuthUser = {
+        ...currentUser,
+        name: emp.name,
+        username: emp.username || currentUser.username,
+        roleType: emp.roleType || currentUser.roleType,
+        roleTitle: emp.role,
+        avatarUrl: emp.avatarUrl,
+      };
+      setCurrentUser(updatedAuth);
+      localStorage.setItem('halehana_auth_user', JSON.stringify(updatedAuth));
+    }
   };
 
   const handleDeleteEmployee = (empId: string) => {
     setEmployees((prev) => prev.filter((e) => e.id !== empId));
+    if (currentUser && currentUser.id === empId) {
+      handleLogout();
+    }
   };
 
   // Handlers for fixed costs (DRE)
@@ -377,6 +455,11 @@ export default function App() {
     setFormats((prev) => [...prev, newFormat]);
   };
 
+  // Enforce Login Gate
+  if (!currentUser) {
+    return <LoginView employees={employees} onLogin={handleLogin} />;
+  }
+
   return (
     <div className="min-h-screen bg-[#FFF8F8] text-[#22191B] flex flex-col font-sans">
       <div className="mx-auto w-full max-w-7xl flex-1 flex flex-col">
@@ -386,6 +469,8 @@ export default function App() {
           onOpenNotifications={() => setIsNotificationsOpen(true)}
           unreadAlertsCount={totalUnreadAlerts}
           onNavigateHome={() => setCurrentTab('catalog')}
+          currentUser={currentUser}
+          onLogout={handleLogout}
         />
 
         {/* Main Content Router */}
@@ -458,6 +543,7 @@ export default function App() {
               employees={employees}
               bills={bills}
               scenarios={scenarios}
+              currentUser={currentUser}
               onOpenAddTransaction={(type) => {
                 setTransactionType(type);
                 setIsAddTransactionOpen(true);

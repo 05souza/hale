@@ -1,7 +1,15 @@
+export type IngredientCategory =
+  | 'Água'
+  | 'Laticínios'
+  | 'Açúcares/Bases'
+  | 'Pastas & Sabores'
+  | 'Frutas'
+  | 'Embalagens';
+
 export interface Ingredient {
   id: string;
   name: string;
-  category: 'Laticínios' | 'Açúcares/Bases' | 'Pastas & Sabores' | 'Frutas' | 'Embalagens';
+  category: IngredientCategory;
   brandOrSupplier: string;
   packageType: string;
   stockGrams: number;
@@ -119,6 +127,18 @@ export interface VariableCostItem {
   icon: string;
 }
 
+export type UserRole = 'admin' | 'padrao';
+
+export interface AuthUser {
+  id: string;
+  name: string;
+  username: string;
+  roleType: UserRole;
+  isMaster?: boolean;
+  roleTitle?: string;
+  avatarUrl?: string;
+}
+
 export interface Employee {
   id: string;
   name: string;
@@ -128,6 +148,9 @@ export interface Employee {
   baseSalaryWithTaxes: number;
   avatarUrl: string;
   status: 'Ativo' | 'Férias';
+  username?: string;
+  password?: string;
+  roleType?: UserRole;
 }
 
 export interface FinancialBill {

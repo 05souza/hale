@@ -14,6 +14,7 @@ import { EditEmployeeModal } from './EditEmployeeModal';
 import { EditFixedCostModal } from './EditFixedCostModal';
 import { EditTransactionModal } from './EditTransactionModal';
 import { PayslipModal } from './PayslipModal';
+import { AuthUser } from '../types';
 
 interface CostingViewProps {
   initialSubTab?: string;
@@ -24,6 +25,7 @@ interface CostingViewProps {
   employees: Employee[];
   bills: FinancialBill[];
   scenarios: SensitivityScenario[];
+  currentUser?: AuthUser | null;
   onOpenAddTransaction: (type: 'PAGAR' | 'RECEBER') => void;
   onOpenAddEmployee: () => void;
   onOpenAddFixedCost: () => void;
@@ -49,6 +51,7 @@ export const CostingView: React.FC<CostingViewProps> = ({
   employees,
   bills,
   scenarios,
+  currentUser,
   onOpenAddTransaction,
   onOpenAddEmployee,
   onOpenAddFixedCost,
@@ -67,6 +70,8 @@ export const CostingView: React.FC<CostingViewProps> = ({
   const [subTab, setSubTab] = useState<'formatos' | 'dre' | 'fluxo' | 'simulador'>(
     (initialSubTab as any) || 'formatos'
   );
+
+  const isAdmin = currentUser?.roleType === 'admin';
 
   // Selected recipe for Formatos de Venda
   const [selectedRecipeId, setSelectedRecipeId] = useState<string>(recipes[0]?.id || '');
@@ -604,12 +609,26 @@ export const CostingView: React.FC<CostingViewProps> = ({
               {/* KPI 3: Folha Salarial */}
               <div className="bg-white p-3 rounded-xl border border-[#DAC1C2]/30 shadow-xs">
                 <span className="text-[11px] text-[#544244] block">Folha com Encargos</span>
-                <span className="text-base font-bold text-[#22191B] font-mono">
-                  {formatBRL(totalPayroll)}
-                </span>
-                <span className="text-[10px] text-[#006B5F] font-semibold block mt-1">
-                  ✓ {employees.length} colaboradores
-                </span>
+                {isAdmin ? (
+                  <>
+                    <span className="text-base font-bold text-[#22191B] font-mono">
+                      {formatBRL(totalPayroll)}
+                    </span>
+                    <span className="text-[10px] text-[#006B5F] font-semibold block mt-1">
+                      ✓ {employees.length} colaboradores
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="text-xs font-bold text-[#877273] flex items-center gap-1 mt-1">
+                      <span className="material-symbols-outlined text-sm text-[#98434F]">lock</span>
+                      Confidencial
+                    </span>
+                    <span className="text-[10px] text-[#877273] block mt-1">
+                      Acesso restrito ao Administrador
+                    </span>
+                  </>
+                )}
               </div>
 
               {/* KPI 4: Break-Even */}
@@ -653,7 +672,7 @@ export const CostingView: React.FC<CostingViewProps> = ({
           </section>
 
           {/* Grid lateral para Custos Fixos e Equipe no Desktop */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+          <div className={`grid grid-cols-1 ${isAdmin ? 'lg:grid-cols-2' : ''} gap-5 items-start`}>
             {/* Custos Fixos & Estruturais */}
             <section className="space-y-2">
               <div className="flex items-center justify-between px-1">
@@ -663,14 +682,16 @@ export const CostingView: React.FC<CostingViewProps> = ({
                   </h3>
                   <p className="text-[11px] text-[#544244]">{fixedCosts.length} itens cadastrados</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={onOpenAddFixedCost}
-                  className="px-2.5 py-1 rounded-full bg-[#98434F] text-white text-[11px] font-bold hover:brightness-105 active:scale-95 flex items-center gap-1"
-                >
-                  <span className="material-symbols-outlined text-xs">add</span>
-                  <span>+ Adicionar Custo</span>
-                </button>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={onOpenAddFixedCost}
+                    className="px-2.5 py-1 rounded-full bg-[#98434F] text-white text-[11px] font-bold hover:brightness-105 active:scale-95 flex items-center gap-1"
+                  >
+                    <span className="material-symbols-outlined text-xs">add</span>
+                    <span>+ Adicionar Custo</span>
+                  </button>
+                )}
               </div>
 
               <div className="space-y-2">
@@ -703,143 +724,166 @@ export const CostingView: React.FC<CostingViewProps> = ({
                           {fix.status}
                         </span>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingFixedCost(fix);
-                          setIsEditFixedCostOpen(true);
-                        }}
-                        className="w-8 h-8 rounded-lg bg-[#FFF0F2] text-[#98434F] hover:bg-[#98434F] hover:text-white flex items-center justify-center transition-all"
-                        title="Editar ou Excluir Custo Fixo"
-                      >
-                        <span className="material-symbols-outlined text-sm">edit</span>
-                      </button>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingFixedCost(fix);
+                            setIsEditFixedCostOpen(true);
+                          }}
+                          className="w-8 h-8 rounded-lg bg-[#FFF0F2] text-[#98434F] hover:bg-[#98434F] hover:text-white flex items-center justify-center transition-all"
+                          title="Editar ou Excluir Custo Fixo"
+                        >
+                          <span className="material-symbols-outlined text-sm">edit</span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
               </div>
             </section>
 
-            {/* Equipe & Folha Salarial */}
-            <section className="space-y-2.5">
-              <div className="flex items-center justify-between px-1">
-                <div>
-                  <h3 className="text-xs font-bold text-[#22191B] uppercase tracking-wider">
-                    Equipe & Folha Salarial
-                  </h3>
-                  <p className="text-[11px] text-[#544244]">
-                    {employees.length} colaboradores cadastrados
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={onOpenAddEmployee}
-                  className="px-2.5 py-1 rounded-full bg-[#98434F] text-white text-[11px] font-bold hover:brightness-105 active:scale-95 flex items-center gap-1"
-                >
-                  <span className="material-symbols-outlined text-xs">person_add</span>
-                  <span>+ Colaborador</span>
-                </button>
-              </div>
-
-              <div className="space-y-2.5">
-                {employees.map((emp) => (
-                  <div
-                    key={emp.id}
-                    className="bg-white p-3.5 rounded-xl border border-[#DAC1C2]/30 shadow-xs space-y-2 hover:border-[#98434F]/40 transition-colors"
+            {/* Equipe & Folha Salarial - VISÍVEL APENAS PARA ADMINISTRADORES */}
+            {isAdmin && (
+              <section className="space-y-2.5">
+                <div className="flex items-center justify-between px-1">
+                  <div>
+                    <h3 className="text-xs font-bold text-[#22191B] uppercase tracking-wider flex items-center gap-1">
+                      <span>Equipe & Folha Salarial</span>
+                      <span className="text-[9px] font-bold bg-[#FFF0F2] text-[#98434F] px-1.5 py-0.2 rounded-full">
+                        Admin
+                      </span>
+                    </h3>
+                    <p className="text-[11px] text-[#544244]">
+                      {employees.length} colaboradores cadastrados
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onOpenAddEmployee}
+                    className="px-2.5 py-1 rounded-full bg-[#98434F] text-white text-[11px] font-bold hover:brightness-105 active:scale-95 flex items-center gap-1"
                   >
-                    <div className="flex items-start gap-3">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingEmployee(emp);
-                          setIsEditEmployeeOpen(true);
-                        }}
-                        className="relative group/avatar w-12 h-12 rounded-xl overflow-hidden flex-shrink-0 bg-[#F5E4E7] border border-[#DAC1C2]/50 shadow-2xs hover:border-[#98434F] transition-all text-left"
-                        title="Clique para editar dados ou alterar foto"
-                      >
-                        {emp.avatarUrl ? (
-                          <img
-                            src={emp.avatarUrl}
-                            alt={emp.name}
-                            className="w-full h-full object-cover group-hover/avatar:scale-105 transition-transform"
-                            onError={(e) => {
-                              (e.target as HTMLElement).style.display = 'none';
-                            }}
-                          />
-                        ) : null}
-                        {/* Fallback initials if image is missing or hidden */}
-                        <div className="absolute inset-0 flex items-center justify-center font-bold text-[#98434F] text-sm -z-0 bg-[#FBEAEC]">
-                          {emp.name
-                            .split(' ')
-                            .filter(Boolean)
-                            .slice(0, 2)
-                            .map((w) => w[0])
-                            .join('')
-                            .toUpperCase()}
-                        </div>
-                        {/* Camera icon hover overlay */}
-                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/avatar:opacity-100 transition-opacity flex items-center justify-center text-white">
-                          <span className="material-symbols-outlined text-sm">photo_camera</span>
-                        </div>
-                      </button>
-                      <div className="flex-1">
-                        <div className="flex items-center justify-between">
-                          <h4 className="text-xs font-bold text-[#22191B]">{emp.name}</h4>
-                          <span
-                            className={`text-[10px] font-bold px-2 py-0.2 rounded-full ${
-                              emp.status === 'Ativo'
-                                ? 'bg-[#E6FAF7] text-[#006B5F]'
-                                : 'bg-[#FFF3E6] text-[#E67E22]'
-                            }`}
-                          >
-                            ● {emp.status}
-                          </span>
-                        </div>
-                        <p className="text-xs text-[#544244] font-medium">{emp.role}</p>
-                        <p className="text-[10px] text-[#877273] mt-0.5">
-                          {emp.shift} • Admitido em {emp.hireDate}
-                        </p>
-                      </div>
-                    </div>
+                    <span className="material-symbols-outlined text-xs">person_add</span>
+                    <span>+ Colaborador</span>
+                  </button>
+                </div>
 
-                    <div className="pt-2 border-t border-[#FBEAEC] flex items-center justify-between">
-                      <div>
-                        <span className="text-[10px] text-[#544244] block">Salário + Encargos:</span>
-                        <span className="text-xs font-bold text-[#22191B] font-mono">
-                          {formatBRL(emp.baseSalaryWithTaxes)}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
+                <div className="space-y-2.5">
+                  {employees.map((emp) => (
+                    <div
+                      key={emp.id}
+                      className="bg-white p-3.5 rounded-xl border border-[#DAC1C2]/30 shadow-xs space-y-2 hover:border-[#98434F]/40 transition-colors"
+                    >
+                      <div className="flex items-start gap-3">
                         <button
                           type="button"
                           onClick={() => {
                             setEditingEmployee(emp);
                             setIsEditEmployeeOpen(true);
                           }}
-                          className="px-2.5 py-1 rounded-full bg-[#FFF0F2] text-[#98434F] hover:bg-[#98434F] hover:text-white text-xs font-bold transition-all active:scale-95 flex items-center gap-1"
-                          title="Editar ou Excluir Colaborador"
+                          className="relative group/avatar w-12 h-12 rounded-xl overflow-hidden flex-shrink-0 bg-[#F5E4E7] border border-[#DAC1C2]/50 shadow-2xs hover:border-[#98434F] transition-all text-left"
+                          title="Clique para editar dados ou alterar foto"
                         >
-                          <span className="material-symbols-outlined text-xs">edit</span>
-                          Editar
+                          {emp.avatarUrl ? (
+                            <img
+                              src={emp.avatarUrl}
+                              alt={emp.name}
+                              className="w-full h-full object-cover group-hover/avatar:scale-105 transition-transform"
+                              onError={(e) => {
+                                (e.target as HTMLElement).style.display = 'none';
+                              }}
+                            />
+                          ) : null}
+                          {/* Fallback initials if image is missing or hidden */}
+                          <div className="absolute inset-0 flex items-center justify-center font-bold text-[#98434F] text-sm -z-0 bg-[#FBEAEC]">
+                            {emp.name
+                              .split(' ')
+                              .filter(Boolean)
+                              .slice(0, 2)
+                              .map((w) => w[0])
+                              .join('')
+                              .toUpperCase()}
+                          </div>
+                          {/* Camera icon hover overlay */}
+                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/avatar:opacity-100 transition-opacity flex items-center justify-center text-white">
+                            <span className="material-symbols-outlined text-sm">photo_camera</span>
+                          </div>
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPayslipEmployee(emp);
-                            setIsPayslipOpen(true);
-                          }}
-                          className="px-2.5 py-1 rounded-full border border-[#DAC1C2]/60 text-[#544244] hover:bg-[#FBEAEC] text-xs font-bold transition-all active:scale-95 flex items-center gap-1"
-                          title="Emitir, Visualizar e Imprimir Holerite"
-                        >
-                          <span className="material-symbols-outlined text-xs">description</span>
-                          Holerite
-                        </button>
+                        <div className="flex-1">
+                          <div className="flex items-center justify-between">
+                            <h4 className="text-xs font-bold text-[#22191B]">{emp.name}</h4>
+                            <div className="flex items-center gap-1">
+                              <span
+                                className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full ${
+                                  emp.roleType === 'admin'
+                                    ? 'bg-[#FFF0F2] text-[#98434F]'
+                                    : 'bg-[#F3EDED] text-[#544244]'
+                                }`}
+                              >
+                                {emp.roleType === 'admin' ? 'Admin' : 'Padrão'}
+                              </span>
+                              <span
+                                className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full ${
+                                  emp.status === 'Ativo'
+                                    ? 'bg-[#E6FAF7] text-[#006B5F]'
+                                    : 'bg-[#FFF3E6] text-[#E67E22]'
+                                }`}
+                              >
+                                ● {emp.status}
+                              </span>
+                            </div>
+                          </div>
+                          <p className="text-xs text-[#544244] font-medium">{emp.role}</p>
+                          <div className="flex items-center gap-2 mt-0.5 text-[10px] text-[#877273]">
+                            <span>{emp.shift}</span>
+                            {emp.username && (
+                              <span className="font-mono bg-[#FFF8F8] px-1.5 py-0.2 rounded border border-[#DAC1C2]/40 text-[#544244]">
+                                @{emp.username}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="pt-2 border-t border-[#FBEAEC] flex items-center justify-between">
+                        <div>
+                          <span className="text-[10px] text-[#544244] block">Salário + Encargos:</span>
+                          <span className="text-xs font-bold text-[#22191B] font-mono">
+                            {formatBRL(emp.baseSalaryWithTaxes)}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingEmployee(emp);
+                              setIsEditEmployeeOpen(true);
+                            }}
+                            className="px-2.5 py-1 rounded-full bg-[#FFF0F2] text-[#98434F] hover:bg-[#98434F] hover:text-white text-xs font-bold transition-all active:scale-95 flex items-center gap-1"
+                            title="Editar ou Excluir Colaborador"
+                          >
+                            <span className="material-symbols-outlined text-xs">edit</span>
+                            Editar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPayslipEmployee(emp);
+                              setIsPayslipOpen(true);
+                            }}
+                            className="px-2.5 py-1 rounded-full border border-[#DAC1C2]/60 text-[#544244] hover:bg-[#FBEAEC] text-xs font-bold transition-all active:scale-95 flex items-center gap-1"
+                            title="Emitir, Visualizar e Imprimir Holerite"
+                          >
+                            <span className="material-symbols-outlined text-xs">description</span>
+                            Holerite
+                          </button>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-            </section>
+                  ))}
+                </div>
+              </section>
+            )}
           </div>
         </div>
       )}

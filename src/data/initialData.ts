@@ -12,6 +12,25 @@ import {
 
 export const INITIAL_INGREDIENTS: Ingredient[] = [
   {
+    id: 'ing-agua',
+    name: 'Água Mineral / Filtrada',
+    category: 'Água',
+    brandOrSupplier: 'Rede Filtrada Tratada / Galão',
+    packageType: 'Galão 20L',
+    stockGrams: 20000,
+    maxCapacityGrams: 40000,
+    lastBatchCost: 12.0,
+    costPerGram: 0.0006, // R$ 0,60 por litro (R$ 12 / 20.000g)
+    minStockThresholdGrams: 5000,
+    pacFactor: 0,
+    podFactor: 0,
+    fatPercentage: 0,
+    msnfPercentage: 0,
+    sugarsPercentage: 0,
+    solidsPercentage: 0,
+    waterPercentage: 100.0,
+  },
+  {
     id: 'ing-1',
     name: 'Leite Integral Tipo A',
     category: 'Laticínios',
@@ -809,6 +828,15 @@ export const INITIAL_VARIABLE_COSTS: VariableCostItem[] = [
   },
 ];
 
+export const MASTER_ADMIN_CREDENTIALS = {
+  username: 'daniel',
+  password: 'admin',
+  name: 'Daniel',
+  roleTitle: 'Administrador Geral (Master)',
+  roleType: 'admin' as const,
+  isMaster: true,
+};
+
 export const INITIAL_EMPLOYEES: Employee[] = [
   {
     id: 'emp-1',
@@ -820,6 +848,9 @@ export const INITIAL_EMPLOYEES: Employee[] = [
     avatarUrl:
       'https://lh3.googleusercontent.com/aida-public/AB6AXuAZ31A_OmSEVJZmkO-xoKVumzPwuYXIIEaDqq8NrhXPDSojV-DTOAALbc96d6JKA47eyyrOZtZN59xnuEpLq67OKE67upiO6PnqZTEQFuPLxRgs3J3QPaLGc3a_-V7IbMLzC3FVpbRp8pjVZQTSfksBb5rexvxlfXJmQ0Udu00Lhq0DXklzYbG-QQvxWBNZc8SAcbCFvkdVbY02rPmJOYIquzfJMTA75Dr0y9YhqIywiRbztvKLm8kQ',
     status: 'Ativo',
+    username: 'mateus',
+    password: '123',
+    roleType: 'admin',
   },
   {
     id: 'emp-2',
@@ -831,6 +862,9 @@ export const INITIAL_EMPLOYEES: Employee[] = [
     avatarUrl:
       'https://lh3.googleusercontent.com/aida-public/AB6AXuCRKyfcMbNNFwlsFbH24MCZV0o9wMH3U-VoodeaDu4KRzRJj1hKBagO12VJqkESrY_7s6c5lKf55slejmv6EfTGHKUUXOE7Kzzm3XxAmhvE40LuN81OYDxXbXVpqhzLbytqm1M08jO5d9sRVyK16GXFiGiAv3w9FlTUe3vxl5RQXHhF-plYGCGHW9I5JOp6pg-DpzggEjwJrVRLGfwrfdcgnL00LL3NaRcFHSh8Ix7yrj7Xt2C-QJI2',
     status: 'Ativo',
+    username: 'carolina',
+    password: '123',
+    roleType: 'padrao',
   },
   {
     id: 'emp-3',
@@ -842,6 +876,9 @@ export const INITIAL_EMPLOYEES: Employee[] = [
     avatarUrl:
       'https://lh3.googleusercontent.com/aida-public/AB6AXuDwWq9VyH9AClEfRcw--LGtRR4K0sxtzPFeQNMWV5-NdomJMMpQ86hd7TX1eFfe5-nGL7VW6Mm6yRZNRpfIB5YGuod2pVtlqDDbSmDlrlJWUuEReoqurNQYrhp7njntYs14qp6lHdQ-MAch4LdI192uHNO0ajqfCdWJOzDVOYxR2MnyCqR_DKs9SsA1N6Ei8C4jg62yjh1cK5rjRYpuHGmuuaKHdKW0RH_MJiyTxpSoGHSec5IZBpl9',
     status: 'Ativo',
+    username: 'lucas',
+    password: '123',
+    roleType: 'padrao',
   },
 ];
 

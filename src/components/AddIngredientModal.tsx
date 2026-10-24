@@ -108,6 +108,38 @@ export const AddIngredientModal: React.FC<AddIngredientModalProps> = ({
     }
   };
 
+  const handleCategoryChange = (newCat: Ingredient['category']) => {
+    setCategory(newCat);
+    if (newCat === 'Água') {
+      setSolidsPercentage('0');
+      setWaterPercentage('100');
+      setFatPercentage('0');
+      setSugarsPercentage('0');
+      setMsnfPercentage('0');
+      setIsStabilizer(false);
+      if (!packageType || packageType === 'Caixas') {
+        setPackageType('Galão 20L');
+      }
+    }
+  };
+
+  const handleNameChange = (val: string) => {
+    setName(val);
+    const lower = val.toLowerCase();
+    if ((lower.includes('água') || lower.includes('agua')) && category === 'Laticínios') {
+      setCategory('Água');
+      setSolidsPercentage('0');
+      setWaterPercentage('100');
+      setFatPercentage('0');
+      setSugarsPercentage('0');
+      setMsnfPercentage('0');
+      setIsStabilizer(false);
+      if (!packageType || packageType === 'Caixas') {
+        setPackageType('Galão 20L');
+      }
+    }
+  };
+
   if (!isOpen) return null;
 
   // Atualização sincronizada ao digitar quantidade de embalagens
@@ -171,8 +203,8 @@ export const AddIngredientModal: React.FC<AddIngredientModalProps> = ({
       lastBatchCost: costNum,
       costPerGram: computedCostPerGram,
       minStockThresholdGrams: parseFloat(minStockThresholdGrams) || 1000,
-      pacFactor: editingIngredient?.pacFactor || (category === 'Açúcares/Bases' ? 100 : 10),
-      podFactor: editingIngredient?.podFactor || (category === 'Açúcares/Bases' ? 1.0 : 0.05),
+      pacFactor: editingIngredient?.pacFactor ?? (category === 'Açúcares/Bases' ? 100 : category === 'Água' ? 0 : 10),
+      podFactor: editingIngredient?.podFactor ?? (category === 'Açúcares/Bases' ? 1.0 : category === 'Água' ? 0 : 0.05),
       fatPercentage: fatVal,
       sugarsPercentage: sugarsVal,
       msnfPercentage: msnfVal,
@@ -230,8 +262,8 @@ export const AddIngredientModal: React.FC<AddIngredientModalProps> = ({
               type="text"
               required
               value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="ex: Creme de Leite Fresco 35%, Pasta de Pistache"
+              onChange={(e) => handleNameChange(e.target.value)}
+              placeholder="ex: Água Mineral Filtrada, Leite Tipo A, Pistache..."
               className="w-full h-10 px-3 bg-white border border-[#DAC1C2]/50 rounded-lg text-[#22191B] focus:ring-1 focus:ring-[#98434F] outline-none shadow-2xs font-medium"
             />
           </div>
@@ -239,17 +271,18 @@ export const AddIngredientModal: React.FC<AddIngredientModalProps> = ({
           {/* Categoria e Fornecedor */}
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="font-bold text-[#22191B] block mb-1">Categoria</label>
+              <label className="font-bold text-[#22191B] block mb-1">Categoria *</label>
               <select
                 value={category}
-                onChange={(e) => setCategory(e.target.value as any)}
+                onChange={(e) => handleCategoryChange(e.target.value as any)}
                 className="w-full h-10 px-2.5 bg-white border border-[#DAC1C2]/50 rounded-lg text-[#22191B] focus:ring-1 focus:ring-[#98434F] outline-none shadow-2xs font-medium"
               >
-                <option value="Laticínios">Laticínios</option>
-                <option value="Açúcares/Bases">Açúcares/Bases</option>
-                <option value="Pastas & Sabores">Pastas & Sabores</option>
-                <option value="Frutas">Frutas</option>
-                <option value="Embalagens">Embalagens</option>
+                <option value="Água">💧 Água (Água Mineral / Líquidos)</option>
+                <option value="Laticínios">🥛 Laticínios</option>
+                <option value="Açúcares/Bases">🍬 Açúcares/Bases</option>
+                <option value="Pastas & Sabores">🥜 Pastas & Sabores</option>
+                <option value="Frutas">🍓 Frutas</option>
+                <option value="Embalagens">📦 Embalagens</option>
               </select>
             </div>
             <div>
