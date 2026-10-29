@@ -1,5 +1,5 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { Recipe, RecipeIngredientRow, Ingredient, RecipeVersion } from '../types';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { Recipe, RecipeIngredientRow, Ingredient, RecipeVersion, ProductionBatchLog } from '../types';
 import {
   calculateGelatoBalance,
   createRecipeVersionSnapshot,
@@ -16,6 +16,7 @@ import { NutritionalLabelModal } from './NutritionalLabelModal';
 interface BatchesViewProps {
   recipes: Recipe[];
   activeRecipeId: string;
+  batchLogs?: ProductionBatchLog[];
   onSelectRecipe: (id: string) => void;
   onUpdateRecipe: (updated: Recipe) => void;
   onDeleteRecipe?: (id: string) => void;
@@ -36,6 +37,7 @@ interface BatchesViewProps {
 export const BatchesView: React.FC<BatchesViewProps> = ({
   recipes,
   activeRecipeId,
+  batchLogs = [],
   onSelectRecipe,
   onUpdateRecipe,
   onDeleteRecipe,
@@ -50,6 +52,62 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
 }) => {
   const currentRecipe =
     recipes.find((r) => r.id === activeRecipeId) || recipes[0] || null;
+
+  // Visão Clean vs Visão Detalhada/Edição:
+  // false = Visão Clean (apenas nomes das receitas, cartões limpos e ações)
+  // true = Visão de Edição/Formulação (tabela de insumos, balanço, dicas e preço)
+  const [isEditingRecipe, setIsEditingRecipe] = useState<boolean>(false);
+  const [recipeSearchTerm, setRecipeSearchTerm] = useState<string>('');
+  const [recipeCategoryFilter, setRecipeCategoryFilter] = useState<string>('Todas');
+
+  // Ao criar nova batelada, abre direto no modo de edição/formulação
+  const prevRecipesCount = useRef(recipes.length);
+  useEffect(() => {
+    if (recipes.length > prevRecipesCount.current) {
+      setIsEditingRecipe(true);
+      setIsEditingFormulation(true);
+    }
+    prevRecipesCount.current = recipes.length;
+  }, [recipes.length]);
+
+  // Controle de exibição da grade: se já produziu, oculta grade a menos que edite ou crie nova batelada
+  const [isEditingFormulation, setIsEditingFormulation] = useState<boolean>(false);
+
+  // Histórico de IDs de receitas produzidas
+  const [producedRecipeIds, setProducedRecipeIds] = useState<Set<string>>(() => {
+    const saved = localStorage.getItem('halehana_produced_recipe_ids');
+    if (saved) {
+      try {
+        return new Set(JSON.parse(saved));
+      } catch {
+        // fallback
+      }
+    }
+    return new Set(['rec-baunilha', 'rec-fior-di-latte', 'rec-cioccolato']);
+  });
+
+  const latestBatchLog = useMemo(() => {
+    if (!currentRecipe) return null;
+    return (batchLogs || []).find((b) => b.recipeId === currentRecipe.id) || null;
+  }, [batchLogs, currentRecipe]);
+
+  const isProduced = useMemo(() => {
+    if (!currentRecipe) return false;
+    if (currentRecipe.isProduced) return true;
+    if (producedRecipeIds.has(currentRecipe.id)) return true;
+    if (latestBatchLog) return true;
+    return false;
+  }, [currentRecipe, producedRecipeIds, latestBatchLog]);
+
+  // Ao alternar entre receitas, reseta o modo de edição
+  useEffect(() => {
+    setIsEditingFormulation(false);
+  }, [activeRecipeId]);
+
+  // A grade de formulação só é exibida se:
+  // 1. A batelada AINDA NÃO foi produzida (!isProduced)
+  // 2. OU se o usuário clicar em "Editar Batelada Pronta" (isEditingFormulation)
+  const showFormulationGrid = !isProduced || isEditingFormulation;
 
   const [viewMode, setViewMode] = useState<'grid' | 'cards'>('grid');
   const [selectedScale, setSelectedScale] = useState<'5L' | '10L' | '60L' | 'custom'>('5L');
@@ -173,6 +231,28 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
 
   // Calculate live balance
   const balance = calculateGelatoBalance(currentRecipe.ingredients, inventoryMap);
+
+  // Lista de categorias disponíveis nas receitas
+  const categoriesList = useMemo(() => {
+    const set = new Set<string>();
+    recipes.forEach((r) => {
+      if (r.category) set.add(r.category);
+    });
+    return ['Todas', ...Array.from(set)];
+  }, [recipes]);
+
+  // Receitas filtradas para a Visão Clean
+  const filteredRecipes = useMemo(() => {
+    return recipes.filter((r) => {
+      const matchSearch =
+        !recipeSearchTerm ||
+        r.name.toLowerCase().includes(recipeSearchTerm.toLowerCase()) ||
+        r.category.toLowerCase().includes(recipeSearchTerm.toLowerCase());
+      const matchCat =
+        recipeCategoryFilter === 'Todas' || r.category === recipeCategoryFilter;
+      return matchSearch && matchCat;
+    });
+  }, [recipes, recipeSearchTerm, recipeCategoryFilter]);
 
   // Update ingredient weight
   const handleWeightChange = (index: number, newWeightStr: string) => {
@@ -437,15 +517,35 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
 
   const handleConfirmProduce = () => {
     const weight = parseFloat(produceWeightInput) || currentRecipe.targetBatchWeightGrams || 4500;
+    const now = new Date();
+    const dateStr = `Hoje, ${now.getHours().toString().padStart(2, '0')}:${now
+      .getMinutes()
+      .toString()
+      .padStart(2, '0')}`;
+    const lotUsed = produceLotInput || `#${now.getFullYear()}-${Math.floor(100 + Math.random() * 900)}`;
+
     const updatedRecipe: Recipe = {
       ...currentRecipe,
       considerStock: produceConsiderStock,
       showInCatalog: produceShowInCatalog,
+      isProduced: true,
+      lastProducedLot: lotUsed,
+      lastProducedAt: dateStr,
     };
     onUpdateRecipe(updatedRecipe);
 
+    setProducedRecipeIds((prev) => {
+      const next = new Set(prev);
+      next.add(currentRecipe.id);
+      localStorage.setItem('halehana_produced_recipe_ids', JSON.stringify([...next]));
+      return next;
+    });
+
+    // Ao produzir, oculta a grade de formulação e exibe o resumo da batelada pronta
+    setIsEditingFormulation(false);
+
     if (onProduceBatch) {
-      const res = onProduceBatch(updatedRecipe, weight, produceLotInput);
+      const res = onProduceBatch(updatedRecipe, weight, lotUsed);
       let msg = res.message;
       if (res.lowStockWarnings && res.lowStockWarnings.length > 0) {
         msg += ` ⚠️ Atenção estoque crítico: ${res.lowStockWarnings.slice(0, 2).join(', ')}`;
@@ -453,7 +553,7 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
       setSaveToast(msg);
       setTimeout(() => setSaveToast(null), 5500);
     } else {
-      setSaveToast(`Batelada "${currentRecipe.name}" registrada!`);
+      setSaveToast(`Batelada "${currentRecipe.name}" produzida com sucesso!`);
       setTimeout(() => setSaveToast(null), 3500);
     }
     setIsProduceModalOpen(false);
@@ -562,12 +662,311 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
         </div>
       )}
 
+      {!isEditingRecipe ? (
+        /* VISÃO CLEAN DE RECEITAS (APENAS NOMES DAS RECEITAS E AÇÕES DIRETAS) */
+        <div className="space-y-4 animate-in fade-in duration-200">
+          {/* Header Superior da Visão Clean */}
+          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#DAC1C2]/40 shadow-xs flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <div className="w-9 h-9 rounded-xl bg-[#FFF0F2] text-[#98434F] flex items-center justify-center border border-[#F58D99]/30">
+                  <span className="material-symbols-outlined text-xl">menu_book</span>
+                </div>
+                <div>
+                  <h1 className="text-lg sm:text-xl font-black text-[#22191B] tracking-tight">
+                    Minhas Bateladas & Receitas
+                  </h1>
+                  <p className="text-xs text-[#544244]">
+                    {recipes.length} {recipes.length === 1 ? 'receita cadastrada' : 'receitas cadastradas'} no catálogo
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenAddRecipe();
+                  setIsEditingRecipe(true);
+                  setIsEditingFormulation(true);
+                }}
+                className="px-4 py-2.5 rounded-xl bg-[#98434F] hover:brightness-110 text-white text-xs sm:text-sm font-bold shadow-xs flex items-center gap-2 active:scale-95 transition-all cursor-pointer"
+                title="Cadastrar uma nova batelada ou sabor"
+              >
+                <span className="material-symbols-outlined text-base">add_circle</span>
+                <span>+ Nova Batelada</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Dica da Visão Clean */}
+          <div className="p-3 bg-[#FFF8F8] rounded-xl border border-[#DAC1C2]/30 flex items-center gap-2.5 text-xs text-[#544244]">
+            <span className="material-symbols-outlined text-[#006B5F] text-base shrink-0">info</span>
+            <span>
+              Visão limpa do catálogo. Clique em <strong>"Editar"</strong> em qualquer receita para abrir a <strong>tabela de composição de insumos, balanço físico-químico, dicas e precificação</strong>.
+            </span>
+          </div>
+
+          {/* Filtros e Busca Rápida */}
+          <div className="bg-white rounded-xl p-3 border border-[#DAC1C2]/30 shadow-2xs flex flex-wrap items-center justify-between gap-2.5">
+            <div className="relative flex-1 min-w-[200px] max-w-md">
+              <span className="material-symbols-outlined absolute left-3 top-2.5 text-[#877273] text-sm">search</span>
+              <input
+                type="text"
+                value={recipeSearchTerm}
+                onChange={(e) => setRecipeSearchTerm(e.target.value)}
+                placeholder="Buscar receita por nome ou categoria..."
+                className="w-full pl-9 pr-3 py-1.5 text-xs bg-[#FFF8F8] border border-[#DAC1C2]/50 rounded-lg outline-none focus:border-[#98434F] text-[#22191B]"
+              />
+              {recipeSearchTerm && (
+                <button
+                  onClick={() => setRecipeSearchTerm('')}
+                  className="absolute right-2.5 top-2 text-[#877273] hover:text-[#22191B]"
+                >
+                  <span className="material-symbols-outlined text-sm">close</span>
+                </button>
+              )}
+            </div>
+
+            {/* Categorias Pills */}
+            <div className="flex items-center gap-1.5 overflow-x-auto max-w-full py-0.5 no-scrollbar">
+              {categoriesList.map((cat) => (
+                <button
+                  key={cat}
+                  onClick={() => setRecipeCategoryFilter(cat)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all cursor-pointer ${
+                    recipeCategoryFilter === cat
+                      ? 'bg-[#98434F] text-white shadow-2xs'
+                      : 'bg-[#FFF0F2] text-[#544244] hover:bg-[#FBEAEC]'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Cards de Receitas */}
+          {filteredRecipes.length === 0 ? (
+            <div className="bg-white rounded-2xl p-8 border border-[#DAC1C2]/40 text-center space-y-3">
+              <span className="material-symbols-outlined text-3xl text-[#877273]">search_off</span>
+              <p className="text-sm font-bold text-[#22191B]">Nenhuma receita encontrada</p>
+              <p className="text-xs text-[#544244]">Tente buscar por outro termo ou limpe os filtros.</p>
+              <button
+                onClick={() => {
+                  setRecipeSearchTerm('');
+                  setRecipeCategoryFilter('Todas');
+                }}
+                className="px-3 py-1.5 rounded-lg bg-[#FFF0F2] text-[#98434F] text-xs font-bold cursor-pointer"
+              >
+                Limpar Filtros
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+              {filteredRecipes.map((rec) => {
+                const recBalance = calculateGelatoBalance(rec.ingredients, inventoryMap);
+                const recIsProduced =
+                  rec.isProduced ||
+                  producedRecipeIds.has(rec.id) ||
+                  (batchLogs || []).some((b) => b.recipeId === rec.id);
+
+                return (
+                  <div
+                    key={rec.id}
+                    className="bg-white rounded-2xl p-4 border border-[#DAC1C2]/40 shadow-xs hover:shadow-md hover:border-[#98434F]/40 transition-all flex flex-col justify-between group"
+                  >
+                    <div>
+                      {/* Top Badges */}
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <span className="text-[11px] font-semibold text-[#877273] bg-[#FFF0F2] px-2 py-0.5 rounded-md truncate max-w-[170px]">
+                          {rec.category || 'Artesanal'}
+                        </span>
+                        {recIsProduced ? (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#006B5F] bg-[#E6FAF7] border border-[#006B5F]/20 px-2 py-0.5 rounded-full">
+                            <span className="material-symbols-outlined text-xs">check_circle</span>
+                            Pronta
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#98434F] bg-[#FBEAEC] px-2 py-0.5 rounded-full">
+                            <span className="material-symbols-outlined text-xs">science</span>
+                            Em Formulação
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Nome da Receita */}
+                      <h3
+                        onClick={() => {
+                          onSelectRecipe(rec.id);
+                          setIsEditingRecipe(true);
+                          setIsEditingFormulation(true);
+                        }}
+                        className="text-base font-black text-[#22191B] group-hover:text-[#98434F] transition-colors cursor-pointer leading-snug tracking-tight"
+                        title="Clique para abrir e editar a receita"
+                      >
+                        {rec.name}
+                      </h3>
+
+                      {/* Detalhes de volume e insumos */}
+                      <div className="flex items-center gap-2 text-xs text-[#544244] mt-2 flex-wrap">
+                        <span className="inline-flex items-center gap-1">
+                          <span className="material-symbols-outlined text-sm text-[#877273]">
+                            {rec.tubCapacityLitres >= 60 ? 'valve' : 'soup_kitchen'}
+                          </span>
+                          {rec.tubCapacityLitres >= 60
+                            ? `Tina ${rec.tubCapacityLitres}L`
+                            : `Cuba ${rec.tubCapacityLitres}L (${formatGrams(recBalance.totalWeight)})`}
+                        </span>
+                        <span>•</span>
+                        <span>{rec.ingredients.length} insumos</span>
+                      </div>
+
+                      {/* Mini resumo financeiro */}
+                      <div className="mt-3 p-2.5 bg-[#FFF8F8] rounded-xl border border-[#DAC1C2]/30 grid grid-cols-2 gap-2 text-center">
+                        <div>
+                          <span className="text-[10px] uppercase font-bold text-[#877273] block">Custo Batelada</span>
+                          <span className="text-xs font-bold text-[#98434F] font-mono">
+                            {formatBRL(recBalance.totalCost)}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] uppercase font-bold text-[#877273] block">Porção (120g)</span>
+                          <span className="text-xs font-bold text-[#22191B] font-mono">
+                            {formatBRL(recBalance.portionCost120g)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Botões de Ação */}
+                    <div className="pt-3.5 mt-3 border-t border-[#DAC1C2]/20 flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSelectRecipe(rec.id);
+                          setIsEditingRecipe(true);
+                          setIsEditingFormulation(true);
+                        }}
+                        className="flex-1 py-1.5 px-3 rounded-xl bg-[#98434F] hover:brightness-110 text-white text-xs font-bold shadow-2xs flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+                        title="Abrir tabela de insumos, balanço, dicas e preço"
+                      >
+                        <span className="material-symbols-outlined text-sm">edit_document</span>
+                        <span>Editar</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSelectRecipe(rec.id);
+                          handleOpenProduceModal();
+                        }}
+                        className="py-1.5 px-2.5 rounded-xl bg-[#006B5F] hover:bg-[#00544a] text-white text-xs font-bold shadow-2xs flex items-center gap-1 active:scale-95 transition-all cursor-pointer"
+                        title="Produzir lote e baixar insumos do estoque"
+                      >
+                        <span className="material-symbols-outlined text-sm">precision_manufacturing</span>
+                        <span className="hidden sm:inline">Produzir</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => onDuplicateRecipe(rec.id)}
+                        className="w-8 h-8 rounded-xl bg-[#FFF0F2] hover:bg-[#FBEAEC] text-[#544244] hover:text-[#98434F] flex items-center justify-center transition-colors active:scale-95 cursor-pointer"
+                        title="Duplicar Receita"
+                      >
+                        <span className="material-symbols-outlined text-sm">content_copy</span>
+                      </button>
+
+                      {onDeleteRecipe && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onSelectRecipe(rec.id);
+                            setShowDeleteConfirm(true);
+                          }}
+                          className="w-8 h-8 rounded-xl bg-[#FFF0F2] hover:bg-[#FFDAD6] text-[#BA1A1A] flex items-center justify-center transition-colors active:scale-95 cursor-pointer"
+                          title="Excluir Receita"
+                        >
+                          <span className="material-symbols-outlined text-sm">delete</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : (
+        /* VISÃO COMPLETA DE FORMULAÇÃO & EDIÇÃO (TABELA DE INSUMOS, BALANÇO, DICAS E PREÇO) */
+        <div className="space-y-4 animate-in fade-in duration-200">
+          {/* Barra de Navegação Superior para Voltar à Lista Clean */}
+          <div className="bg-white rounded-2xl p-3 sm:p-4 border border-[#DAC1C2]/40 shadow-xs flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsEditingRecipe(false)}
+                className="px-3.5 py-1.5 rounded-xl bg-[#FFF0F2] hover:bg-[#FBEAEC] text-[#98434F] border border-[#F58D99]/50 text-xs font-bold shadow-2xs flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+                title="Voltar para a visão limpa com o nome de todas as receitas"
+              >
+                <span className="material-symbols-outlined text-base">arrow_back</span>
+                <span>Voltar para Minhas Receitas</span>
+              </button>
+
+              <div className="h-5 w-px bg-[#DAC1C2]/40 hidden sm:block"></div>
+
+              <div className="flex items-center gap-1.5">
+                <span className="hidden md:inline-block text-xs font-semibold text-[#877273]">
+                  Editando:
+                </span>
+                <span className="text-xs sm:text-sm font-black text-[#22191B] truncate max-w-[180px] sm:max-w-xs">
+                  {currentRecipe.name}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsEditingRecipe(false);
+                  setIsEditingFormulation(false);
+                  setSaveToast('Edição concluída com sucesso!');
+                  setTimeout(() => setSaveToast(null), 3000);
+                }}
+                className="px-3.5 py-1.5 rounded-xl bg-[#006B5F] hover:bg-[#00544a] text-white text-xs font-bold shadow-xs flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+                title="Concluir edição e voltar para a lista limpa"
+              >
+                <span className="material-symbols-outlined text-base">check</span>
+                <span>Concluir & Fechar</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenAddRecipe();
+                }}
+                className="px-3 py-1.5 rounded-xl bg-[#98434F] hover:brightness-110 text-white text-xs font-bold shadow-xs flex items-center gap-1 active:scale-95 transition-all cursor-pointer"
+                title="Criar nova batelada"
+              >
+                <span className="material-symbols-outlined text-base">add</span>
+                <span>+ Nova</span>
+              </button>
+            </div>
+          </div>
+
       {/* Recipe Selector / Sheets Tab Bar */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between gap-2 bg-white p-2 rounded-xl border border-[#DAC1C2]/30 shadow-xs">
           <div className="flex items-center gap-1.5 overflow-x-auto flex-1 py-0.5 no-scrollbar">
             {recipes.map((rec) => {
               const isSelected = rec.id === activeRecipeId;
+              const recIsProduced =
+                rec.isProduced ||
+                producedRecipeIds.has(rec.id) ||
+                (batchLogs || []).some((b) => b.recipeId === rec.id);
+
               return (
                 <button
                   key={rec.id}
@@ -578,8 +977,19 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
                       : 'bg-[#FFF0F2] text-[#544244] hover:text-[#98434F] hover:bg-[#FBEAEC]'
                   }`}
                 >
-                  <span className="material-symbols-outlined text-sm">table_chart</span>
+                  <span className="material-symbols-outlined text-sm">
+                    {recIsProduced ? 'check_circle' : 'table_chart'}
+                  </span>
                   <span className="truncate max-w-[140px] sm:max-w-[200px]">{rec.name}</span>
+                  {recIsProduced && (
+                    <span
+                      className={`text-[9px] px-1.5 py-0.2 rounded font-bold uppercase ${
+                        isSelected ? 'bg-white/20 text-white' : 'bg-[#E6FAF7] text-[#006B5F]'
+                      }`}
+                    >
+                      Pronta
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -794,117 +1204,440 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
             </button>
           </div>
 
-          {/* Quick Action: Produzir Batelada */}
-          <button
-            type="button"
-            onClick={handleOpenProduceModal}
-            className="px-3.5 py-1.5 rounded-lg bg-[#006B5F] hover:bg-[#00544a] text-white text-xs font-bold shadow-xs flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer ml-auto"
-          >
-            <span className="material-symbols-outlined text-base">precision_manufacturing</span>
-            <span>Produzir & Baixar Estoque</span>
-          </button>
-        </div>
-
-        {/* View mode toggle & Spreadsheet Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-          {/* Undo / Redo & Formula Indicator */}
-          <div className="flex items-center gap-1">
-            <button
-              onClick={handleUndo}
-              disabled={history.length === 0}
-              className="w-7 h-7 rounded bg-white border border-[#DAC1C2]/30 flex items-center justify-center text-[#544244] disabled:opacity-30 hover:text-[#98434F] active:scale-95 shrink-0"
-              title="Desfazer"
-            >
-              <span className="material-symbols-outlined text-sm">undo</span>
-            </button>
-
-            <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold text-[#006B5F] bg-[#E6FAF7] px-2 py-0.5 rounded ml-0.5">
-              <span className="font-mono font-bold">fx</span> Auto-Calc: ON
-            </span>
-          </div>
-
-          {/* Quick Scaler Batelada (Batch Auto-Scale) */}
-          <div className="flex items-center gap-1">
-            <span className="text-[10px] text-[#877273] uppercase font-bold mr-0.5 hidden xs:inline">Escalar:</span>
-            <button
-              onClick={() => handleScaleBatch('5L')}
-              className={`px-2 py-0.5 text-[11px] sm:text-xs font-bold rounded transition-colors ${
-                selectedScale === '5L'
-                  ? 'bg-[#98434F] text-white shadow-2xs'
-                  : 'bg-white border border-[#DAC1C2]/30 text-[#544244] hover:bg-[#FBEAEC]'
-              }`}
-              title="Escalar para Cuba 5L padrão (4.500g)"
-            >
-              5L
-            </button>
-            <button
-              onClick={() => handleScaleBatch('10L')}
-              className={`px-2 py-0.5 text-[11px] sm:text-xs font-bold rounded transition-colors ${
-                selectedScale === '10L'
-                  ? 'bg-[#98434F] text-white shadow-2xs'
-                  : 'bg-white border border-[#DAC1C2]/30 text-[#544244] hover:bg-[#FBEAEC]'
-              }`}
-              title="Escalar para Cuba 10L / Produção Dobrada (9.000g)"
-            >
-              10L
-            </button>
-            <button
-              onClick={() => handleScaleBatch('60L')}
-              className={`px-2.5 py-0.5 text-[11px] sm:text-xs font-bold rounded flex items-center gap-1 transition-colors ${
-                selectedScale === '60L'
-                  ? 'bg-[#98434F] text-white shadow-2xs ring-1 ring-[#98434F]'
-                  : 'bg-[#FFF0F2] border border-[#F58D99]/60 text-[#98434F] hover:bg-[#98434F] hover:text-white'
-              }`}
-              title="Escalar para Tina de Maturação / Batelada de 60 Litros (54.000g)"
-            >
-              <span className="material-symbols-outlined text-[13px]">valve</span>
-              60L (Tina)
-            </button>
-            <button
-              onClick={() => setShowCustomModal(true)}
-              className={`px-2 py-0.5 text-[11px] sm:text-xs font-semibold rounded transition-colors ${
-                selectedScale === 'custom'
-                  ? 'bg-[#98434F] text-white shadow-2xs'
-                  : 'bg-white border border-[#DAC1C2]/30 text-[#544244] hover:bg-[#FBEAEC]'
-              }`}
-            >
-              Personalizar
-            </button>
+          {/* Actions: Produzir / Editar Batelada Pronta / Concluir Edição */}
+          <div className="flex items-center gap-2 ml-auto">
+            {isProduced && !isEditingFormulation ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setIsEditingFormulation(true)}
+                  className="px-3 py-1.5 rounded-lg bg-[#FFF0F2] hover:bg-[#FBEAEC] text-[#98434F] border border-[#F58D99]/60 text-xs font-bold shadow-2xs flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+                  title="Abrir grade de formulação e liberar edição de pesos e insumos"
+                >
+                  <span className="material-symbols-outlined text-base">edit_document</span>
+                  <span>Editar Batelada Pronta</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleOpenProduceModal}
+                  className="px-3.5 py-1.5 rounded-lg bg-[#006B5F] hover:bg-[#00544a] text-white text-xs font-bold shadow-xs flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+                  title="Produzir um novo lote desta mesma receita"
+                >
+                  <span className="material-symbols-outlined text-base">precision_manufacturing</span>
+                  <span>Produzir Novo Lote</span>
+                </button>
+              </>
+            ) : isEditingFormulation ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setIsEditingFormulation(false)}
+                  className="px-3.5 py-1.5 rounded-lg bg-[#006B5F] hover:bg-[#00544a] text-white text-xs font-bold shadow-xs flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+                  title="Concluir modo de edição e proteger a receita"
+                >
+                  <span className="material-symbols-outlined text-base">done_all</span>
+                  <span>Concluir Edição</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleOpenProduceModal}
+                  className="px-3 py-1.5 rounded-lg bg-[#FFF8F8] hover:bg-[#FBEAEC] text-[#98434F] border border-[#DAC1C2]/50 text-xs font-bold shadow-2xs flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-base">precision_manufacturing</span>
+                  <span>Produzir Batelada</span>
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={handleOpenProduceModal}
+                className="px-3.5 py-1.5 rounded-lg bg-[#006B5F] hover:bg-[#00544a] text-white text-xs font-bold shadow-xs flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-base">precision_manufacturing</span>
+                <span>Produzir & Baixar Estoque</span>
+              </button>
+            )}
           </div>
         </div>
 
-        {/* View format switcher: Spreadsheet vs Executive Cards */}
-        <div className="flex items-center gap-1 bg-[#FBEAEC] p-1 rounded-xl max-w-md">
-          <button
-            onClick={() => setViewMode('grid')}
-            className={`flex-1 py-1 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-              viewMode === 'grid'
-                ? 'bg-white text-[#98434F] shadow-xs'
-                : 'text-[#544244] hover:text-[#98434F]'
-            }`}
-          >
-            <span className="material-symbols-outlined text-sm">table_rows</span>
-            <span>Grade & Células de Peso</span>
-          </button>
-          <button
-            onClick={() => setViewMode('cards')}
-            className={`flex-1 py-1 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-              viewMode === 'cards'
-                ? 'bg-white text-[#98434F] shadow-xs'
-                : 'text-[#544244] hover:text-[#98434F]'
-            }`}
-          >
-            <span className="material-symbols-outlined text-sm">featured_play_list</span>
-            <span>Ficha Executiva</span>
-          </button>
-        </div>
+        {/* View mode toggle & Spreadsheet Toolbar (exibido apenas ao formular nova ou editar batelada) */}
+        {showFormulationGrid && (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              {/* Undo / Redo & Formula Indicator */}
+              <div className="flex items-center gap-1">
+                <button
+                  onClick={handleUndo}
+                  disabled={history.length === 0}
+                  className="w-7 h-7 rounded bg-white border border-[#DAC1C2]/30 flex items-center justify-center text-[#544244] disabled:opacity-30 hover:text-[#98434F] active:scale-95 shrink-0"
+                  title="Desfazer"
+                >
+                  <span className="material-symbols-outlined text-sm">undo</span>
+                </button>
+
+                <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold text-[#006B5F] bg-[#E6FAF7] px-2 py-0.5 rounded ml-0.5">
+                  <span className="font-mono font-bold">fx</span> Auto-Calc: ON
+                </span>
+              </div>
+
+              {/* Quick Scaler Batelada (Batch Auto-Scale) */}
+              <div className="flex items-center gap-1">
+                <span className="text-[10px] text-[#877273] uppercase font-bold mr-0.5 hidden xs:inline">Escalar:</span>
+                <button
+                  onClick={() => handleScaleBatch('5L')}
+                  className={`px-2 py-0.5 text-[11px] sm:text-xs font-bold rounded transition-colors ${
+                    selectedScale === '5L'
+                      ? 'bg-[#98434F] text-white shadow-2xs'
+                      : 'bg-white border border-[#DAC1C2]/30 text-[#544244] hover:bg-[#FBEAEC]'
+                  }`}
+                  title="Escalar para Cuba 5L padrão (4.500g)"
+                >
+                  5L
+                </button>
+                <button
+                  onClick={() => handleScaleBatch('10L')}
+                  className={`px-2 py-0.5 text-[11px] sm:text-xs font-bold rounded transition-colors ${
+                    selectedScale === '10L'
+                      ? 'bg-[#98434F] text-white shadow-2xs'
+                      : 'bg-white border border-[#DAC1C2]/30 text-[#544244] hover:bg-[#FBEAEC]'
+                  }`}
+                  title="Escalar para Cuba 10L / Produção Dobrada (9.000g)"
+                >
+                  10L
+                </button>
+                <button
+                  onClick={() => handleScaleBatch('60L')}
+                  className={`px-2.5 py-0.5 text-[11px] sm:text-xs font-bold rounded flex items-center gap-1 transition-colors ${
+                    selectedScale === '60L'
+                      ? 'bg-[#98434F] text-white shadow-2xs ring-1 ring-[#98434F]'
+                      : 'bg-[#FFF0F2] border border-[#F58D99]/60 text-[#98434F] hover:bg-[#98434F] hover:text-white'
+                  }`}
+                  title="Escalar para Tina de Maturação / Batelada de 60 Litros (54.000g)"
+                >
+                  <span className="material-symbols-outlined text-[13px]">valve</span>
+                  60L (Tina)
+                </button>
+                <button
+                  onClick={() => setShowCustomModal(true)}
+                  className={`px-2 py-0.5 text-[11px] sm:text-xs font-semibold rounded transition-colors ${
+                    selectedScale === 'custom'
+                      ? 'bg-[#98434F] text-white shadow-2xs'
+                      : 'bg-white border border-[#DAC1C2]/30 text-[#544244] hover:bg-[#FBEAEC]'
+                  }`}
+                >
+                  Personalizar
+                </button>
+              </div>
+            </div>
+
+            {/* View format switcher: Spreadsheet vs Executive Cards */}
+            <div className="flex items-center gap-1 bg-[#FBEAEC] p-1 rounded-xl max-w-md">
+              <button
+                onClick={() => setViewMode('grid')}
+                className={`flex-1 py-1 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                  viewMode === 'grid'
+                    ? 'bg-white text-[#98434F] shadow-xs'
+                    : 'text-[#544244] hover:text-[#98434F]'
+                }`}
+              >
+                <span className="material-symbols-outlined text-sm">table_rows</span>
+                <span>Grade & Células de Peso</span>
+              </button>
+              <button
+                onClick={() => setViewMode('cards')}
+                className={`flex-1 py-1 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                  viewMode === 'cards'
+                    ? 'bg-white text-[#98434F] shadow-xs'
+                    : 'text-[#544244] hover:text-[#98434F]'
+                }`}
+              >
+                <span className="material-symbols-outlined text-sm">featured_play_list</span>
+                <span>Ficha Executiva</span>
+              </button>
+            </div>
+          </>
+        )}
       </div>
 
       {/* DESKTOP 2-COLUMN WORKSPACE: LEFT = SPREADSHEET/CARD, RIGHT = BALANCE & PRICING */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-7 xl:col-span-8 space-y-4">
-          {/* SPREADSHEET VIEW */}
-          {viewMode === 'grid' ? (
+          {!showFormulationGrid ? (
+            /* VISUALIZAÇÃO EXECUTIVA DE BATELADA PRONTA (Grade de Formulação Oculta por Padrão) */
+            <div className="space-y-4">
+              {/* Header Card de Batelada Já Produzida */}
+              <div className="bg-white rounded-xl p-5 border border-[#DAC1C2]/40 shadow-xs relative overflow-hidden">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#E6FAF7] text-[#006B5F] border border-[#006B5F]/20">
+                        <span className="material-symbols-outlined text-sm">check_circle</span>
+                        Batelada Já Produzida
+                      </span>
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#F5E4E7] text-[#98434F]">
+                        {currentRecipe.category || 'Gelato Artesanal'}
+                      </span>
+                      {currentRecipe.tubCapacityLitres >= 60 ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#98434F] text-white">
+                          <span className="material-symbols-outlined text-xs">valve</span>
+                          Tina Industrial 60L
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#FBEAEC] text-[#98434F]">
+                          Cuba {currentRecipe.tubCapacityLitres}L
+                        </span>
+                      )}
+                    </div>
+                    <h2 className="text-xl sm:text-2xl font-black text-[#22191B] tracking-tight mt-1">
+                      {currentRecipe.name}
+                    </h2>
+                    <p className="text-xs text-[#544244]">
+                      Receita executada e lote arquivado com rastreabilidade de insumos no estoque.
+                    </p>
+                  </div>
+
+                  {/* Ações Rápidas: Editar ou Nova Batelada */}
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingFormulation(true)}
+                      className="px-3.5 py-2 rounded-xl bg-[#FFF0F2] hover:bg-[#FBEAEC] text-[#98434F] border border-[#F58D99]/60 text-xs font-bold shadow-2xs flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+                      title="Exibir grade de formulação e liberar edição de pesos e insumos"
+                    >
+                      <span className="material-symbols-outlined text-base">edit_document</span>
+                      <span>Editar Batelada Pronta</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onOpenAddRecipe}
+                      className="px-3.5 py-2 rounded-xl bg-[#98434F] hover:brightness-110 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+                      title="Criar nova receita / batelada"
+                    >
+                      <span className="material-symbols-outlined text-base">add_circle</span>
+                      <span>+ Nova Batelada</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Lote & Produção Metadata Strip */}
+                <div className="mt-4 p-3.5 bg-[#FFF8F8] rounded-xl border border-[#DAC1C2]/30 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-[#E6FAF7] flex items-center justify-center text-[#006B5F] shrink-0">
+                      <span className="material-symbols-outlined text-base">tag</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-[#877273] block">Lote Produzido</span>
+                      <span className="text-xs font-bold text-[#22191B] font-mono">
+                        {latestBatchLog?.lotNumber || currentRecipe.lastProducedLot || 'LOT-2026-0312-01'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-[#FBEAEC] flex items-center justify-center text-[#98434F] shrink-0">
+                      <span className="material-symbols-outlined text-base">event</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-[#877273] block">Data da Produção</span>
+                      <span className="text-xs font-bold text-[#22191B]">
+                        {latestBatchLog?.date || currentRecipe.lastProducedAt || 'Hoje'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-[#FEF7EC] flex items-center justify-center text-[#B25E00] shrink-0">
+                      <span className="material-symbols-outlined text-base">inventory_2</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-[#877273] block">Baixa de Estoque</span>
+                      <span className="text-xs font-bold text-[#22191B]">
+                        {currentRecipe.considerStock !== false ? '✓ Insumos Baixados' : 'Sem Baixa'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Bento Indicadores de Produção */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-3">
+                  <div className="p-3 bg-white rounded-xl border border-[#DAC1C2]/30 shadow-2xs">
+                    <p className="text-[11px] text-[#544244]">Volume Produzido</p>
+                    <p className="text-base font-bold text-[#22191B] mt-0.5 font-mono">
+                      {formatGrams(balance.totalWeight)}
+                    </p>
+                    <p className="text-[10px] text-[#877273] mt-0.5">
+                      {currentRecipe.tubCapacityLitres >= 60
+                        ? '~12 cubas (5L)'
+                        : `1 cuba (${currentRecipe.tubCapacityLitres}L)`}
+                    </p>
+                  </div>
+
+                  <div className="p-3 bg-white rounded-xl border border-[#DAC1C2]/30 shadow-2xs">
+                    <p className="text-[11px] text-[#544244]">Custo da Batelada</p>
+                    <p className="text-base font-bold text-[#98434F] mt-0.5 font-mono">
+                      {formatBRL(balance.totalCost)}
+                    </p>
+                    <p className="text-[10px] text-[#877273] mt-0.5">Custo real de insumos</p>
+                  </div>
+
+                  <div className="p-3 bg-white rounded-xl border border-[#DAC1C2]/30 shadow-2xs">
+                    <p className="text-[11px] text-[#544244]">Custo por Grama</p>
+                    <p className="text-base font-bold text-[#22191B] mt-0.5 font-mono">
+                      R$ {balance.costPerGram.toFixed(4).replace('.', ',')}
+                    </p>
+                    <p className="text-[10px] text-[#877273] mt-0.5">por grama de calda</p>
+                  </div>
+
+                  <div className="p-3 bg-white rounded-xl border border-[#DAC1C2]/30 shadow-2xs">
+                    <p className="text-[11px] text-[#544244]">Porção (120g)</p>
+                    <p className="text-base font-bold text-[#006B5F] mt-0.5 font-mono">
+                      {formatBRL(balance.portionCost120g)}
+                    </p>
+                    <p className="text-[10px] text-[#877273] mt-0.5">Custo no copinho</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Insumos Utilizados nesta Batelada (Tabela Limpa Read-Only) */}
+              <div className="bg-white rounded-xl border border-[#DAC1C2]/30 shadow-xs overflow-hidden">
+                <div className="p-3.5 bg-[#FFF8F8] border-b border-[#DAC1C2]/30 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="material-symbols-outlined text-[#006B5F] text-lg">receipt_long</span>
+                    <div>
+                      <h3 className="text-xs font-bold text-[#22191B]">
+                        Composição de Insumos da Batelada
+                      </h3>
+                      <p className="text-[11px] text-[#544244]">
+                        {currentRecipe.ingredients.length} insumos consumidos na fabricação
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsEditingFormulation(true)}
+                    className="px-2.5 py-1 rounded-lg bg-white border border-[#DAC1C2]/60 hover:bg-[#FBEAEC] text-[#98434F] text-xs font-bold shadow-2xs flex items-center gap-1 active:scale-95 transition-all cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-sm">edit</span>
+                    <span>Editar Formulação</span>
+                  </button>
+                </div>
+
+                <div className="overflow-x-auto no-scrollbar">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-[#FFF0F2] border-b border-[#DAC1C2]/30 text-[11px] font-bold text-[#544244] uppercase tracking-wider">
+                        <th className="py-2.5 px-3 text-center w-8">#</th>
+                        <th className="py-2.5 px-3">Insumo</th>
+                        <th className="py-2.5 px-3 text-right">Peso Consumido</th>
+                        <th className="py-2.5 px-3 text-right">% na Calda</th>
+                        <th className="py-2.5 px-3 text-right">Custo Unitário</th>
+                        <th className="py-2.5 px-3 text-right font-bold">Custo Total</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#DAC1C2]/20">
+                      {currentRecipe.ingredients.map((ing, idx) => {
+                        const pct = balance.totalWeight > 0 ? (ing.weightGrams / balance.totalWeight) * 100 : 0;
+                        const lineCost = ing.weightGrams * (ing.costPerGram || 0);
+                        return (
+                          <tr key={`${ing.ingredientId}-${idx}`} className="hover:bg-[#FFF8F8] transition-colors">
+                            <td className="py-2 px-3 text-center text-[#877273] font-mono text-[11px]">
+                              {idx + 1}
+                            </td>
+                            <td className="py-2 px-3 font-semibold text-[#22191B]">
+                              <div className="flex items-center gap-1.5">
+                                <span>{ing.name}</span>
+                                {ing.isSpecialty && (
+                                  <span className="text-[9px] bg-[#98434F] text-white px-1.5 py-0.2 rounded font-bold uppercase">
+                                    {ing.specialtyTag || 'PREMIUM'}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono font-bold text-[#22191B]">
+                              {formatGrams(ing.weightGrams)}
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono text-[#544244]">
+                              {pct.toFixed(1).replace('.', ',')}%
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono text-[#544244]">
+                              {formatBRL((ing.costPerGram || 0) * 1000)}/kg
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono font-bold text-[#98434F]">
+                              {formatBRL(lineCost)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot>
+                      <tr className="bg-[#FFF8F8] border-t-2 border-[#DAC1C2]/40 font-bold text-xs text-[#22191B]">
+                        <td colSpan={2} className="py-2.5 px-3 uppercase text-[11px]">
+                          Total da Batelada
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono text-sm text-[#98434F]">
+                          {formatGrams(balance.totalWeight)}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono">100%</td>
+                        <td className="py-2.5 px-3 text-right font-mono text-[11px] text-[#544244]">
+                          R$ {balance.costPerGram.toFixed(4).replace('.', ',')}/g
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono text-sm text-[#98434F]">
+                          {formatBRL(balance.totalCost)}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+
+              {/* Rastreabilidade e Dicas */}
+              <div className="p-4 bg-[#FFF8F8] rounded-xl border border-[#DAC1C2]/30 flex items-start gap-3 shadow-xs">
+                <span className="material-symbols-outlined text-[#006B5F] text-xl shrink-0 mt-0.5">
+                  verified
+                </span>
+                <div className="space-y-1">
+                  <h4 className="text-xs font-bold text-[#22191B]">Rastreabilidade & Produção Segura</h4>
+                  <p className="text-xs text-[#544244] leading-relaxed">
+                    A grade de formulação e células de edição ficam ocultas para proteger o registro desta batelada pronta.
+                    Para alterar componentes ou recalcular pesos, clique em <strong>"Editar Batelada Pronta"</strong> ou inicie <strong>"+ Nova Batelada"</strong>.
+                  </p>
+                  {currentRecipe.maturationInstructions && (
+                    <p className="text-[11px] text-[#544244] pt-1">
+                      <strong>Maturação:</strong> {currentRecipe.maturationInstructions}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <>
+              {isEditingFormulation && (
+                <div className="p-3.5 bg-[#FFF0F2] border-2 border-[#F58D99] rounded-xl flex flex-wrap items-center justify-between gap-3 shadow-xs animate-in fade-in">
+                  <div className="flex items-center gap-2.5">
+                    <span className="material-symbols-outlined text-[#98434F] text-2xl">edit_note</span>
+                    <div>
+                      <h4 className="text-xs font-bold text-[#22191B]">
+                        Modo de Edição da Batelada Pronta
+                      </h4>
+                      <p className="text-[11px] text-[#544244]">
+                        Altere insumos, substitua componentes ou ajuste pesos na grade abaixo. Ao finalizar, clique em Concluir Edição.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingFormulation(false)}
+                      className="px-3.5 py-1.5 rounded-lg bg-[#006B5F] hover:bg-[#00544a] text-white text-xs font-bold shadow-2xs flex items-center gap-1 active:scale-95 transition-all cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-sm">done_all</span>
+                      <span>Concluir Edição</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+              {/* SPREADSHEET VIEW */}
+              {viewMode === 'grid' ? (
         <section className="bg-white rounded-xl border border-[#DAC1C2]/30 shadow-xs overflow-hidden">
           {/* Sheet Meta Header */}
           <div className="p-3 bg-[#FFF8F8] border-b border-[#DAC1C2]/30 flex items-center justify-between">
@@ -1317,6 +2050,8 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
           </section>
         </div>
       )}
+            </>
+          )}
         </div>
 
         {/* RIGHT COLUMN ON DESKTOP: LIVE GELATO BALANCE + PRICING + ACTIONS */}
@@ -1544,6 +2279,8 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
       </div>
         </div>
       </div>
+    </div>
+  )}
 
       {/* Custom Scale Modal */}
       {showCustomModal && (

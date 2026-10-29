@@ -86,6 +86,9 @@ export interface Recipe {
   baseRecipeId?: string;
   considerStock?: boolean; // Se true (padrão), consome insumos do estoque ao produzir
   showInCatalog?: boolean; // Se true (padrão), exibe no catálogo de vendas; se false, é base intermediária de produção
+  isProduced?: boolean; // Se true, a batelada já foi produzida
+  lastProducedLot?: string; // Número do lote da última batelada produzida
+  lastProducedAt?: string; // Data/hora da última batelada produzida
 }
 
 export interface ProductionBatchLog {

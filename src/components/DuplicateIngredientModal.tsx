@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Ingredient } from '../types';
 import {
   DuplicateCandidate,
@@ -9,7 +9,8 @@ import {
 
 interface DuplicateIngredientModalProps {
   isOpen: boolean;
-  candidate: DuplicateCandidate | null;
+  candidate?: DuplicateCandidate | null;
+  candidates?: DuplicateCandidate[];
   newIngredient: Partial<Ingredient>;
   newWeightGrams: number;
   newTotalCost: number;
@@ -21,6 +22,7 @@ interface DuplicateIngredientModalProps {
 export const DuplicateIngredientModal: React.FC<DuplicateIngredientModalProps> = ({
   isOpen,
   candidate,
+  candidates = [],
   newIngredient,
   newWeightGrams,
   newTotalCost,
@@ -28,9 +30,22 @@ export const DuplicateIngredientModal: React.FC<DuplicateIngredientModalProps> =
   onCreateAsNew,
   onCancel,
 }) => {
-  if (!isOpen || !candidate) return null;
+  const allCandidates = useMemo(() => {
+    if (candidates && candidates.length > 0) return candidates;
+    if (candidate) return [candidate];
+    return [];
+  }, [candidates, candidate]);
 
-  const existing = candidate.ingredient;
+  const [selectedIndex, setSelectedIndex] = useState(0);
+
+  useEffect(() => {
+    setSelectedIndex(0);
+  }, [allCandidates]);
+
+  if (!isOpen || allCandidates.length === 0) return null;
+
+  const currentCandidate = allCandidates[selectedIndex] || allCandidates[0];
+  const existing = currentCandidate.ingredient;
   const existingWeight = existing.stockGrams;
   const existingCostPerGram = existing.costPerGram;
 
@@ -71,7 +86,7 @@ export const DuplicateIngredientModal: React.FC<DuplicateIngredientModalProps> =
                   Alerta de Duplicidade
                 </span>
                 <span className="text-[11px] text-[#8A4A00] font-semibold">
-                  {candidate.reason}
+                  {currentCandidate.reason}
                 </span>
               </div>
               <h3 className="font-bold text-[#22191B] text-base mt-1 leading-snug">
@@ -94,6 +109,41 @@ export const DuplicateIngredientModal: React.FC<DuplicateIngredientModalProps> =
 
         {/* Corpo Comparativo */}
         <div className="p-4 sm:p-5 overflow-y-auto custom-scrollbar space-y-4 flex-1 text-xs">
+          {/* Seletor quando múltiplos insumos homônimos foram detectados */}
+          {allCandidates.length > 1 && (
+            <div className="bg-[#FFF0F2] p-3 rounded-xl border border-[#F7C98B]/70 space-y-2">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[#8A4A00]">
+                <span className="material-symbols-outlined text-base">checklist</span>
+                <span>{allCandidates.length} insumos similares detectados no estoque:</span>
+              </div>
+              <p className="text-[11px] text-[#544244]">
+                Clique no insumo desejado para visualizar a simulação e unificar o Custo Médio Ponderado:
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {allCandidates.map((cand, idx) => (
+                  <button
+                    key={cand.ingredient.id}
+                    type="button"
+                    onClick={() => setSelectedIndex(idx)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 border cursor-pointer ${
+                      selectedIndex === idx
+                        ? 'bg-[#B25E00] text-white border-[#B25E00] shadow-xs'
+                        : 'bg-white text-[#544244] border-[#DAC1C2]/60 hover:bg-[#FBEAEC]'
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-sm">
+                      {selectedIndex === idx ? 'radio_button_checked' : 'radio_button_unchecked'}
+                    </span>
+                    <span>{cand.ingredient.name}</span>
+                    <span className="opacity-80 text-[10px] font-normal">
+                      ({formatGrams(cand.ingredient.stockGrams)})
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Grid Comparativo: Insumo Existente vs Nova Entrada */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {/* Cartão 1: Insumo Existente */}

@@ -417,6 +417,19 @@ export default function App() {
 
     setBatchLogs((prev) => [newLog, ...prev]);
 
+    setRecipes((prev) =>
+      prev.map((rec) =>
+        rec.id === recipe.id
+          ? {
+              ...rec,
+              isProduced: true,
+              lastProducedLot: generatedLot,
+              lastProducedAt: dateStr,
+            }
+          : rec
+      )
+    );
+
     const message = shouldDeduct
       ? `Batelada "${recipe.name}" (${(producedWeightGrams / 1000).toFixed(1)}kg) produzida! Baixa realizada no estoque para ${deductedCount} insumos.`
       : `Batelada intermediária "${recipe.name}" (${(producedWeightGrams / 1000).toFixed(1)}kg) registrada (sem baixa no estoque, conforme configuração da ficha).`;
@@ -621,6 +634,7 @@ export default function App() {
             <BatchesView
               recipes={recipes}
               activeRecipeId={activeRecipeId}
+              batchLogs={batchLogs}
               onSelectRecipe={(id) => setActiveRecipeId(id)}
               onUpdateRecipe={handleUpdateRecipe}
               onDeleteRecipe={handleDeleteRecipe}

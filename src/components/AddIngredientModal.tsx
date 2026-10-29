@@ -34,6 +34,7 @@ export const AddIngredientModal: React.FC<AddIngredientModalProps> = ({
   
   // Estado para alerta de duplicidade (User Story: Gestor de Estoque)
   const [detectedDuplicate, setDetectedDuplicate] = useState<DuplicateCandidate | null>(null);
+  const [detectedDuplicates, setDetectedDuplicates] = useState<DuplicateCandidate[]>([]);
   const [isDuplicateModalOpen, setIsDuplicateModalOpen] = useState(false);
   const [pendingNewIngredient, setPendingNewIngredient] = useState<Ingredient | null>(null);
   
@@ -259,8 +260,6 @@ export const AddIngredientModal: React.FC<AddIngredientModalProps> = ({
     }
   };
 
-  if (!isOpen) return null;
-
   // Atualização sincronizada ao digitar quantidade de embalagens
   const handlePackageQtyChange = (val: string) => {
     setPackageQty(val);
@@ -455,6 +454,7 @@ export const AddIngredientModal: React.FC<AddIngredientModalProps> = ({
       const duplicates = detectDuplicateIngredients(newIng.name, existingIngredients);
       if (duplicates.length > 0) {
         setPendingNewIngredient(newIng);
+        setDetectedDuplicates(duplicates);
         setDetectedDuplicate(duplicates[0]);
         setIsDuplicateModalOpen(true);
         return;
@@ -464,6 +464,8 @@ export const AddIngredientModal: React.FC<AddIngredientModalProps> = ({
     onSave(newIng);
     onClose();
   };
+
+  if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 md:p-4 bg-black/50 backdrop-blur-xs">
@@ -514,19 +516,25 @@ export const AddIngredientModal: React.FC<AddIngredientModalProps> = ({
             />
 
             {/* Alerta Proativo de Duplicidade em Tempo Real */}
-            {primaryLiveDuplicate && !editingIngredient && (
+            {liveDuplicates.length > 0 && !editingIngredient && (
               <div className="mt-2 p-2.5 bg-[#FEF7EC] border border-[#F7C98B]/70 rounded-xl flex items-start justify-between gap-2 text-xs text-[#8A4A00] animate-in fade-in">
                 <div className="flex items-start gap-2 min-w-0">
                   <span className="material-symbols-outlined text-base text-[#B25E00] shrink-0 mt-0.5">
                     content_copy
                   </span>
                   <div>
-                    <p className="font-bold text-[#B25E00] leading-tight flex items-center gap-1">
-                      <span>Insumo similar detectado:</span>
-                      <strong className="text-[#22191B] underline">{primaryLiveDuplicate.ingredient.name}</strong>
+                    <p className="font-bold text-[#B25E00] leading-tight flex items-center gap-1 flex-wrap">
+                      <span>Insumo(s) similar(es) em estoque:</span>
+                      {liveDuplicates.map((cand, idx) => (
+                        <span key={cand.ingredient.id} className="text-[#22191B] font-bold">
+                          "{cand.ingredient.name}" ({formatGrams(cand.ingredient.stockGrams)}){idx < liveDuplicates.length - 1 ? ',' : ''}
+                        </span>
+                      ))}
                     </p>
                     <p className="text-[11px] text-[#544244] mt-0.5">
-                      Saldo em estoque: <strong>{(primaryLiveDuplicate.ingredient.stockGrams / 1000).toFixed(1)} kg</strong> ({formatGrams(primaryLiveDuplicate.ingredient.stockGrams)}) • Custo atual: <strong>{formatBRL(primaryLiveDuplicate.ingredient.costPerGram * 1000)}/kg</strong>
+                      {liveDuplicates.length === 1
+                        ? `Saldo: ${(liveDuplicates[0].ingredient.stockGrams / 1000).toFixed(1)} kg • Custo atual: ${formatBRL(liveDuplicates[0].ingredient.costPerGram * 1000)}/kg`
+                        : `${liveDuplicates.length} insumos equivalentes encontrados no catálogo de estoque.`}
                     </p>
                     <p className="text-[10px] text-[#8A4A00] mt-0.5">
                       💡 Ao clicar em <strong>Salvar Insumo</strong>, você poderá unificar o Custo Médio Ponderado (CMP) ou separar por especificação técnica/marca.
@@ -534,7 +542,7 @@ export const AddIngredientModal: React.FC<AddIngredientModalProps> = ({
                   </div>
                 </div>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#B25E00] text-white shrink-0">
-                  Duplicidade
+                  {liveDuplicates.length} {liveDuplicates.length === 1 ? 'Similar' : 'Similares'}
                 </span>
               </div>
             )}
@@ -1244,10 +1252,11 @@ export const AddIngredientModal: React.FC<AddIngredientModalProps> = ({
       </div>
 
       {/* Modal Interativo de Resolução de Duplicidade (Cenários BDD) */}
-      {isDuplicateModalOpen && detectedDuplicate && (
+      {isDuplicateModalOpen && (detectedDuplicates.length > 0 || detectedDuplicate) && (
         <DuplicateIngredientModal
           isOpen={isDuplicateModalOpen}
           candidate={detectedDuplicate}
+          candidates={detectedDuplicates}
           newIngredient={
             pendingNewIngredient || {
               name: name.trim(),

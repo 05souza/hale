@@ -40,6 +40,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
   // Estado para alerta de duplicidade na inserção rápida (BDD Cenários 1, 2 e 3)
   const [duplicateCandidate, setDuplicateCandidate] = useState<DuplicateCandidate | null>(null);
+  const [duplicateCandidates, setDuplicateCandidates] = useState<DuplicateCandidate[]>([]);
   const [isDuplicateModalOpen, setIsDuplicateModalOpen] = useState(false);
   const [pendingQuickEntry, setPendingQuickEntry] = useState<{
     name: string;
@@ -211,6 +212,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     // Verificar se existe homônimo ou duplicidade de insumo
     const duplicates = detectDuplicateIngredients(quickName, ingredients);
     if (duplicates.length > 0) {
+      setDuplicateCandidates(duplicates);
       setDuplicateCandidate(duplicates[0]);
       setPendingQuickEntry({ name: quickName.trim(), cost, weight });
       setIsDuplicateModalOpen(true);
@@ -496,11 +498,18 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
         {/* Live Duplicate Warning na Barra de Inserção Rápida */}
         {liveQuickDuplicates.length > 0 && (
-          <div className="p-2 bg-[#FEF7EC] border border-[#F7C98B]/70 rounded-lg text-xs text-[#8A4A00] flex items-center gap-2 animate-in fade-in">
+          <div className="p-2.5 bg-[#FEF7EC] border border-[#F7C98B]/70 rounded-lg text-xs text-[#8A4A00] flex items-center gap-2 animate-in fade-in">
             <span className="material-symbols-outlined text-[#B25E00] text-base shrink-0">content_copy</span>
             <div className="flex-1 min-w-0">
-              <span className="font-bold">Insumo homônimo em estoque: </span>
-              <span>"{liveQuickDuplicates[0].ingredient.name}" ({formatGrams(liveQuickDuplicates[0].ingredient.stockGrams)} a {formatBRL(liveQuickDuplicates[0].ingredient.costPerGram * 1000)}/kg). Ao confirmar, você escolherá entre unificar o CMP ou separar.</span>
+              <span className="font-bold">Insumo(s) homônimo(s) em estoque: </span>
+              {liveQuickDuplicates.map((d, idx) => (
+                <span key={d.ingredient.id} className="font-semibold text-[#22191B]">
+                  "{d.ingredient.name}" ({formatGrams(d.ingredient.stockGrams)}){idx < liveQuickDuplicates.length - 1 ? ', ' : ''}
+                </span>
+              ))}
+              <span className="block text-[10px] text-[#8A4A00] mt-0.5">
+                Ao confirmar, você poderá unificar o Custo Médio Ponderado (CMP) ou cadastrar separadamente.
+              </span>
             </div>
           </div>
         )}
@@ -1136,10 +1145,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       </section>
 
       {/* Modal de Detecção e Resolução de Duplicidade (Inserção Rápida) */}
-      {duplicateCandidate && pendingQuickEntry && (
+      {(duplicateCandidate || duplicateCandidates.length > 0) && pendingQuickEntry && (
         <DuplicateIngredientModal
           isOpen={isDuplicateModalOpen}
           candidate={duplicateCandidate}
+          candidates={duplicateCandidates}
           newIngredient={{
             name: pendingQuickEntry.name,
             costPerGram:
@@ -1148,7 +1158,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 : 0.05,
             lastBatchCost: pendingQuickEntry.cost,
             stockGrams: pendingQuickEntry.weight,
-            category: duplicateCandidate.ingredient.category,
+            category:
+              (duplicateCandidate || duplicateCandidates[0])?.ingredient.category || 'Laticínios',
           }}
           newWeightGrams={pendingQuickEntry.weight}
           newTotalCost={pendingQuickEntry.cost}

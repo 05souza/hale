@@ -826,6 +826,52 @@ export const detectDuplicateIngredients = (
     .replace(/[\u0300-\u036f]/g, '')
     .trim();
 
+  // Verificadores de família técnica de gelateria artesanal
+  const isTargetCream =
+    normTarget.includes('nata') ||
+    normTarget.includes('creme de leite') ||
+    normTarget.includes('creme fresco') ||
+    normTarget.includes('panna') ||
+    normTarget.includes('heavy cream');
+
+  const isTargetFluidMilk =
+    !isTargetCream &&
+    !normTarget.includes('po') &&
+    !normTarget.includes('solidos') &&
+    !normTarget.includes('condensado') &&
+    normTarget.includes('leite');
+
+  const isTargetMilkPowder =
+    normTarget.includes('leite em po') ||
+    normTarget.includes('leite desnatado em po') ||
+    normTarget.includes('leite integral em po') ||
+    normTarget.includes('solidos de leite') ||
+    normTarget.includes('msnf');
+
+  const isTargetSugar =
+    normTarget.includes('sacarose') ||
+    normTarget.includes('acucar') ||
+    normTarget.includes('cristal') ||
+    normTarget.includes('demerara');
+
+  const isTargetGlucose =
+    normTarget.includes('dextrose') ||
+    normTarget.includes('glicose') ||
+    normTarget.includes('glucose');
+
+  const isTargetWater =
+    normTarget.includes('agua') ||
+    normTarget.includes('mineral') ||
+    normTarget.includes('filtrada');
+
+  const isTargetPistachio =
+    normTarget.includes('pistache') ||
+    normTarget.includes('pistacchio');
+
+  const isTargetCocoa =
+    normTarget.includes('cacau') ||
+    normTarget.includes('chocolate');
+
   const candidates: DuplicateCandidate[] = [];
 
   for (const existing of existingIngredients) {
@@ -839,6 +885,51 @@ export const detectDuplicateIngredients = (
     const normExisting = normalizeIngredientName(existing.name);
     const existingTokens = extractKeywords(existing.name);
 
+    const isExistingCream =
+      normExisting.includes('nata') ||
+      normExisting.includes('creme de leite') ||
+      normExisting.includes('creme fresco') ||
+      normExisting.includes('panna') ||
+      normExisting.includes('heavy cream');
+
+    const isExistingFluidMilk =
+      !isExistingCream &&
+      !normExisting.includes('po') &&
+      !normExisting.includes('solidos') &&
+      !normExisting.includes('condensado') &&
+      normExisting.includes('leite');
+
+    const isExistingMilkPowder =
+      normExisting.includes('leite em po') ||
+      normExisting.includes('leite desnatado em po') ||
+      normExisting.includes('leite integral em po') ||
+      normExisting.includes('solidos de leite') ||
+      normExisting.includes('msnf');
+
+    const isExistingSugar =
+      normExisting.includes('sacarose') ||
+      normExisting.includes('acucar') ||
+      normExisting.includes('cristal') ||
+      normExisting.includes('demerara');
+
+    const isExistingGlucose =
+      normExisting.includes('dextrose') ||
+      normExisting.includes('glicose') ||
+      normExisting.includes('glucose');
+
+    const isExistingWater =
+      normExisting.includes('agua') ||
+      normExisting.includes('mineral') ||
+      normExisting.includes('filtrada');
+
+    const isExistingPistachio =
+      normExisting.includes('pistache') ||
+      normExisting.includes('pistacchio');
+
+    const isExistingCocoa =
+      normExisting.includes('cacau') ||
+      normExisting.includes('chocolate');
+
     // 1. Exact match (sem acentos ou normalizado)
     if (rawTargetLower === rawExistingLower || normTarget === normExisting) {
       candidates.push({
@@ -850,7 +941,19 @@ export const detectDuplicateIngredients = (
       continue;
     }
 
-    // 2. Substring / Prefix / Inclusion match (ex: "Nata" em "Nata Marca A")
+    // 2. Família Nata & Creme de Leite (Equivalência Técnica de Gordura Láctea)
+    // Se ambos são Nata / Creme de Leite, trata como duplicidade de alta relevância (0.95)
+    if (isTargetCream && isExistingCream) {
+      candidates.push({
+        ingredient: existing,
+        matchType: 'partial',
+        similarityScore: 0.95,
+        reason: `Insumo correspondente na família Nata / Creme de Leite ("${existing.name}")`,
+      });
+      continue;
+    }
+
+    // 3. Substring / Prefix / Inclusion match (ex: "Nata" em "Nata Marca A" ou "Leite Desnatado" em "Leite Desnatado Pasteurizado")
     if (
       (normTarget.length >= 3 && normExisting.includes(normTarget)) ||
       (normExisting.length >= 3 && normTarget.includes(normExisting))
@@ -858,35 +961,104 @@ export const detectDuplicateIngredients = (
       candidates.push({
         ingredient: existing,
         matchType: 'partial',
-        similarityScore: 0.9,
+        similarityScore: 0.92,
         reason: `Nome homônimo similar a "${existing.name}"`,
       });
       continue;
     }
 
-    // 3. Token match significativo (ex: "nata", "pistache", "creme")
-    const sharedTokens = targetTokens.filter((t) => existingTokens.includes(t));
-    if (sharedTokens.length > 0) {
+    // 4. Família Leite Fluido (Leite Integral, Leite Desnatado, Pasteurizado, etc.)
+    if (isTargetFluidMilk && isExistingFluidMilk) {
       candidates.push({
         ingredient: existing,
-        matchType: 'token',
-        similarityScore: 0.8,
-        reason: `Compartilha o insumo base "${sharedTokens.join(', ')}"`,
+        matchType: 'partial',
+        similarityScore: 0.88,
+        reason: `Insumo correspondente na família de Leite Fluido ("${existing.name}")`,
       });
       continue;
     }
 
-    // 4. Checagem de famílias de insumos frequentes (ex: nata, creme de leite, cacau)
-    if (
-      (rawTargetLower.includes('nata') && rawExistingLower.includes('nata')) ||
-      (rawTargetLower.includes('creme de leite') && rawExistingLower.includes('creme de leite'))
-    ) {
+    // 5. Família Leite em Pó / MSNF
+    if (isTargetMilkPowder && isExistingMilkPowder) {
+      candidates.push({
+        ingredient: existing,
+        matchType: 'partial',
+        similarityScore: 0.88,
+        reason: `Insumo correspondente na família de Leite em Pó / MSNF ("${existing.name}")`,
+      });
+      continue;
+    }
+
+    // 6. Família Açúcares (Sacarose)
+    if (isTargetSugar && isExistingSugar) {
+      candidates.push({
+        ingredient: existing,
+        matchType: 'partial',
+        similarityScore: 0.88,
+        reason: `Insumo correspondente na família de Açúcares ("${existing.name}")`,
+      });
+      continue;
+    }
+
+    // 7. Família Glicose / Dextrose
+    if (isTargetGlucose && isExistingGlucose) {
+      candidates.push({
+        ingredient: existing,
+        matchType: 'partial',
+        similarityScore: 0.88,
+        reason: `Insumo correspondente na família de Glicose/Dextrose ("${existing.name}")`,
+      });
+      continue;
+    }
+
+    // 8. Família Água
+    if (isTargetWater && isExistingWater) {
+      candidates.push({
+        ingredient: existing,
+        matchType: 'partial',
+        similarityScore: 0.88,
+        reason: `Insumo correspondente na família de Água ("${existing.name}")`,
+      });
+      continue;
+    }
+
+    // 9. Família Pistache
+    if (isTargetPistachio && isExistingPistachio) {
+      candidates.push({
+        ingredient: existing,
+        matchType: 'partial',
+        similarityScore: 0.88,
+        reason: `Insumo correspondente na família de Pistache ("${existing.name}")`,
+      });
+      continue;
+    }
+
+    // 10. Família Cacau / Chocolate
+    if (isTargetCocoa && isExistingCocoa) {
       candidates.push({
         ingredient: existing,
         matchType: 'partial',
         similarityScore: 0.85,
-        reason: `Insumo correspondente encontrado: "${existing.name}"`,
+        reason: `Insumo correspondente na família de Cacau/Chocolate ("${existing.name}")`,
       });
+      continue;
+    }
+
+    // 11. Token match significativo geral (exclui conflito entre Nata/Creme e Leite Fluido)
+    // Se um é creme de leite/nata e o outro é leite fluido, NÃO correlaciona pelo token genérico "leite"
+    const isCreamVsMilkConflict =
+      (isTargetCream && isExistingFluidMilk) || (isTargetFluidMilk && isExistingCream);
+
+    if (!isCreamVsMilkConflict) {
+      const sharedTokens = targetTokens.filter((t) => existingTokens.includes(t));
+      if (sharedTokens.length > 0) {
+        candidates.push({
+          ingredient: existing,
+          matchType: 'token',
+          similarityScore: 0.75,
+          reason: `Compartilha o insumo base "${sharedTokens.join(', ')}"`,
+        });
+      }
     }
   }
 
