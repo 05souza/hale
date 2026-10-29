@@ -18,6 +18,7 @@ interface IngredientNutrition {
   transFatPer100g: number;
   fiberPer100g: number;
   sodiumMgPer100g: number;
+  calciumMgPer100g: number;
   allergens: string[];
   mayContain: string[];
   containsGluten: boolean;
@@ -27,11 +28,12 @@ const getIngredientDetailedNutrition = (name: string, inv?: Ingredient): Ingredi
   const n = name.toLowerCase();
 
   // Default fallback based on inventory profile if available
-  const fat = inv?.fatPercentage ?? 0;
+  const fat = inv?.totalFatPercentage ?? inv?.fatPercentage ?? 0;
   const sugars = inv?.sugarsPercentage ?? 0;
   const msnf = inv?.msnfPercentage ?? 0;
 
-  if (n.includes('leite integral')) {
+  const getBase = (): IngredientNutrition => {
+    if (n.includes('leite integral')) {
     return {
       carbsPer100g: 4.8,
       totalSugarsPer100g: 4.8, // lactose natural
@@ -42,6 +44,7 @@ const getIngredientDetailedNutrition = (name: string, inv?: Ingredient): Ingredi
       transFatPer100g: 0,
       fiberPer100g: 0,
       sodiumMgPer100g: 45,
+      calciumMgPer100g: 120,
       allergens: ['LEITE E DERIVADOS'],
       mayContain: [],
       containsGluten: false,
@@ -59,6 +62,7 @@ const getIngredientDetailedNutrition = (name: string, inv?: Ingredient): Ingredi
       transFatPer100g: 0.4,
       fiberPer100g: 0,
       sodiumMgPer100g: 35,
+      calciumMgPer100g: 65,
       allergens: ['LEITE E DERIVADOS'],
       mayContain: [],
       containsGluten: false,
@@ -76,6 +80,7 @@ const getIngredientDetailedNutrition = (name: string, inv?: Ingredient): Ingredi
       transFatPer100g: 0,
       fiberPer100g: 0,
       sodiumMgPer100g: 530,
+      calciumMgPer100g: 1250,
       allergens: ['LEITE E DERIVADOS'],
       mayContain: [],
       containsGluten: false,
@@ -93,6 +98,7 @@ const getIngredientDetailedNutrition = (name: string, inv?: Ingredient): Ingredi
       transFatPer100g: 0,
       fiberPer100g: 0,
       sodiumMgPer100g: 0,
+      calciumMgPer100g: 0,
       allergens: [],
       mayContain: [],
       containsGluten: false,
@@ -110,6 +116,7 @@ const getIngredientDetailedNutrition = (name: string, inv?: Ingredient): Ingredi
       transFatPer100g: 0,
       fiberPer100g: 0,
       sodiumMgPer100g: 5,
+      calciumMgPer100g: 0,
       allergens: [],
       mayContain: [],
       containsGluten: false,
@@ -127,6 +134,7 @@ const getIngredientDetailedNutrition = (name: string, inv?: Ingredient): Ingredi
       transFatPer100g: 0,
       fiberPer100g: 10.0,
       sodiumMgPer100g: 10,
+      calciumMgPer100g: 105,
       allergens: ['PISTACHE'],
       mayContain: ['AMÊNDOA', 'AVELÃ', 'CASTANHA-DE-CAJU', 'AMENDOIM', 'SOJA'],
       containsGluten: false,
@@ -144,6 +152,7 @@ const getIngredientDetailedNutrition = (name: string, inv?: Ingredient): Ingredi
       transFatPer100g: 0,
       fiberPer100g: 11.0,
       sodiumMgPer100g: 20,
+      calciumMgPer100g: 80,
       allergens: ['DERIVADOS DE SOJA'],
       mayContain: ['LEITE'],
       containsGluten: false,
@@ -161,6 +170,7 @@ const getIngredientDetailedNutrition = (name: string, inv?: Ingredient): Ingredi
       transFatPer100g: 0,
       fiberPer100g: 0,
       sodiumMgPer100g: 140,
+      calciumMgPer100g: 210,
       allergens: ['LEITE E DERIVADOS'],
       mayContain: [],
       containsGluten: false,
@@ -178,6 +188,7 @@ const getIngredientDetailedNutrition = (name: string, inv?: Ingredient): Ingredi
       transFatPer100g: 0,
       fiberPer100g: 0,
       sodiumMgPer100g: 60,
+      calciumMgPer100g: 5,
       allergens: [],
       mayContain: ['OVOS', 'SOJA'],
       containsGluten: false,
@@ -196,6 +207,7 @@ const getIngredientDetailedNutrition = (name: string, inv?: Ingredient): Ingredi
       transFatPer100g: 0,
       fiberPer100g: 4.2,
       sodiumMgPer100g: 5,
+      calciumMgPer100g: 15,
       allergens: [],
       mayContain: [],
       containsGluten: false,
@@ -213,6 +225,7 @@ const getIngredientDetailedNutrition = (name: string, inv?: Ingredient): Ingredi
       transFatPer100g: 0,
       fiberPer100g: 62.0, // hidrocoloides / gomas (goma guar, tara, locusta)
       sodiumMgPer100g: 120,
+      calciumMgPer100g: 50,
       allergens: [],
       mayContain: ['SOJA'],
       containsGluten: false,
@@ -230,30 +243,70 @@ const getIngredientDetailedNutrition = (name: string, inv?: Ingredient): Ingredi
       transFatPer100g: 0,
       fiberPer100g: 2.5,
       sodiumMgPer100g: 280,
+      calciumMgPer100g: 35,
       allergens: ['DERIVADOS DE TRIGO', 'DERIVADOS DE SOJA'],
       mayContain: ['LEITE', 'CEVADA', 'AVEIA', 'CENTEIO'],
       containsGluten: true,
     };
   }
 
-  // Generic fallback using basic profile
-  const estProtein = msnf * 0.36;
-  const estLactose = msnf * 0.52;
-  const estAddedSugars = Math.max(0, sugars - estLactose);
-  return {
-    carbsPer100g: Math.max(sugars, estLactose + estAddedSugars),
-    totalSugarsPer100g: sugars,
-    addedSugarsPer100g: estAddedSugars,
-    proteinPer100g: estProtein,
-    totalFatPer100g: fat,
-    satFatPer100g: fat * 0.6,
-    transFatPer100g: 0,
-    fiberPer100g: 0,
-    sodiumMgPer100g: msnf * 5,
-    allergens: msnf > 0 ? ['LEITE E DERIVADOS'] : [],
-    mayContain: [],
-    containsGluten: false,
+    // Generic fallback using basic profile
+    const estProtein = msnf * 0.36;
+    const estLactose = msnf * 0.52;
+    const estAddedSugars = Math.max(0, sugars - estLactose);
+    return {
+      carbsPer100g: Math.max(sugars, estLactose + estAddedSugars),
+      totalSugarsPer100g: sugars,
+      addedSugarsPer100g: estAddedSugars,
+      proteinPer100g: estProtein,
+      totalFatPer100g: fat,
+      satFatPer100g: fat * 0.6,
+      transFatPer100g: 0,
+      fiberPer100g: 0,
+      sodiumMgPer100g: msnf * 5,
+      calciumMgPer100g: Math.round(msnf * 13),
+      allergens: msnf > 0 ? ['LEITE E DERIVADOS'] : [],
+      mayContain: [],
+      containsGluten: false,
+    };
   };
+
+  const base = getBase();
+
+  // Prioritize supplier/user configured nutritional values from inventory
+  if (inv) {
+    if (inv.carbohydratesPercentage !== undefined) {
+      base.carbsPer100g = inv.carbohydratesPercentage;
+    }
+    if (inv.sugarsPercentage !== undefined) {
+      base.totalSugarsPer100g = inv.sugarsPercentage;
+    }
+    if (inv.addedSugarsPercentage !== undefined) {
+      base.addedSugarsPer100g = inv.addedSugarsPercentage;
+    }
+    if (inv.proteinsPercentage !== undefined) {
+      base.proteinPer100g = inv.proteinsPercentage;
+    }
+    if (inv.totalFatPercentage !== undefined) {
+      base.totalFatPer100g = inv.totalFatPercentage;
+    } else if (inv.fatPercentage !== undefined) {
+      base.totalFatPer100g = inv.fatPercentage;
+    }
+    if (inv.saturatedFatPercentage !== undefined) {
+      base.satFatPer100g = inv.saturatedFatPercentage;
+    }
+    if (inv.fibersPercentage !== undefined) {
+      base.fiberPer100g = inv.fibersPercentage;
+    }
+    if (inv.sodiumMg !== undefined) {
+      base.sodiumMgPer100g = inv.sodiumMg;
+    }
+    if (inv.calciumMg !== undefined) {
+      base.calciumMgPer100g = inv.calciumMg;
+    }
+  }
+
+  return base;
 };
 
 // Format helper following ANVISA IN 75/2020 rounding rules
@@ -291,6 +344,7 @@ export const NutritionalLabelModal: React.FC<NutritionalLabelModalProps> = ({
     let transFat100 = 0;
     let fiber100 = 0;
     let sodium100 = 0;
+    let calcium100 = 0;
 
     const allergenSet = new Set<string>();
     const mayContainSet = new Set<string>(['SOJA', 'AMÊNDOA', 'AVELÃ', 'CASTANHA-DE-CAJU', 'PISTACHE', 'TRIGO']);
@@ -310,6 +364,7 @@ export const NutritionalLabelModal: React.FC<NutritionalLabelModalProps> = ({
       transFat100 += nut.transFatPer100g * share;
       fiber100 += nut.fiberPer100g * share;
       sodium100 += nut.sodiumMgPer100g * share;
+      calcium100 += (nut.calciumMgPer100g || 0) * share;
 
       nut.allergens.forEach((a) => allergenSet.add(a));
       nut.mayContain.forEach((m) => mayContainSet.add(m));
@@ -332,7 +387,7 @@ export const NutritionalLabelModal: React.FC<NutritionalLabelModalProps> = ({
 
     // Daily Reference Values (VDR - IN 75/2020 Anvisa base 2.000 kcal)
     // Valor energético: 2000 kcal | Carboidratos: 300g | Açúcares adicionados: 50g | Proteínas: 50g
-    // Gorduras totais: 65g | Gorduras saturadas: 20g | Fibra alimentar: 25g | Sódio: 2000mg
+    // Gorduras totais: 65g | Gorduras saturadas: 20g | Fibra alimentar: 25g | Sódio: 2000mg | Cálcio: 1000mg
     const calcVD = (portionVal: number, refVal: number) => Math.round((portionVal / refVal) * 100);
 
     // Front-of-pack nutrition labeling (Lupa Frontal ANVISA IN 75/2020 - Limites para Sólidos/Semissólidos)
@@ -379,6 +434,7 @@ export const NutritionalLabelModal: React.FC<NutritionalLabelModalProps> = ({
         transFat: transFat100,
         fiber: fiber100,
         sodium: sodium100,
+        calcium: calcium100,
       },
       perPortion: {
         energyKcal: Math.round(energyKcal100 * factor),
@@ -392,6 +448,7 @@ export const NutritionalLabelModal: React.FC<NutritionalLabelModalProps> = ({
         transFat: transFat100 * factor,
         fiber: fiber100 * factor,
         sodium: sodium100 * factor,
+        calcium: calcium100 * factor,
       },
       vd: {
         energy: calcVD(energyKcal100 * factor, 2000),
@@ -404,6 +461,7 @@ export const NutritionalLabelModal: React.FC<NutritionalLabelModalProps> = ({
         transFat: '0',
         fiber: calcVD(fiber100 * factor, 25),
         sodium: calcVD(sodium100 * factor, 2000),
+        calcium: calcVD(calcium100 * factor, 1000),
       },
       fopAlerts,
       sortedIngredients,
@@ -758,7 +816,7 @@ export const NutritionalLabelModal: React.FC<NutritionalLabelModalProps> = ({
                         {labelData.vd.fiber}
                       </td>
                     </tr>
-                    <tr className="border-b-4 border-black">
+                    <tr className="border-b-2 border-black">
                       <td className="py-1 pr-1 font-normal">Sódio (mg)</td>
                       <td className="py-1 px-1.5 text-center border-l border-black font-mono">
                         {Math.round(labelData.per100g.sodium)}
@@ -768,6 +826,18 @@ export const NutritionalLabelModal: React.FC<NutritionalLabelModalProps> = ({
                       </td>
                       <td className="py-1 px-1 text-center border-l border-black font-mono">
                         {labelData.vd.sodium}
+                      </td>
+                    </tr>
+                    <tr className="border-b-4 border-black">
+                      <td className="py-1 pr-1 font-normal">Cálcio (mg)</td>
+                      <td className="py-1 px-1.5 text-center border-l border-black font-mono">
+                        {Math.round(labelData.per100g.calcium)}
+                      </td>
+                      <td className="py-1 px-1.5 text-center border-l border-black font-mono">
+                        {Math.round(labelData.perPortion.calcium)}
+                      </td>
+                      <td className="py-1 px-1 text-center border-l border-black font-mono">
+                        {labelData.vd.calcium}
                       </td>
                     </tr>
                   </tbody>

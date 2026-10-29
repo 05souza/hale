@@ -2,6 +2,7 @@ export type IngredientCategory =
   | 'Água'
   | 'Laticínios'
   | 'Açúcares/Bases'
+  | 'Açúcares'
   | 'Pastas & Sabores'
   | 'Frutas'
   | 'Embalagens';
@@ -27,6 +28,15 @@ export interface Ingredient {
   isStabilizer?: boolean; // Insumo base neutra / estabilizante
   unitQuantity?: number; // e.g. 30 (caixas / unidades)
   unitVolumeGrams?: number; // e.g. 200 (g ou ml por unidade)
+  // Perfil Nutricional ANVISA (RDC 429 / IN 75 por 100g)
+  carbohydratesPercentage?: number; // Carboidratos totais (g por 100g)
+  proteinsPercentage?: number; // Proteínas (g por 100g)
+  totalFatPercentage?: number; // Gorduras totais (g por 100g)
+  fibersPercentage?: number; // Fibras alimentares (g por 100g)
+  sodiumMg?: number; // Sódio (mg por 100g)
+  calciumMg?: number; // Cálcio (mg por 100g)
+  saturatedFatPercentage?: number; // Gorduras saturadas (g por 100g)
+  addedSugarsPercentage?: number; // Açúcares adicionados (g por 100g)
 }
 
 export interface RecipeIngredientRow {
@@ -74,6 +84,8 @@ export interface Recipe {
   version?: number;
   versionHistory?: RecipeVersion[];
   baseRecipeId?: string;
+  considerStock?: boolean; // Se true (padrão), consome insumos do estoque ao produzir
+  showInCatalog?: boolean; // Se true (padrão), exibe no catálogo de vendas; se false, é base intermediária de produção
 }
 
 export interface ProductionBatchLog {

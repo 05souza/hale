@@ -46,8 +46,9 @@ export default function App() {
     const saved = localStorage.getItem('halehana_ingredients');
     if (saved) {
       try {
-        const parsed: Ingredient[] = JSON.parse(saved);
-        const hasWater = parsed.some(
+        const parsed = JSON.parse(saved);
+        let list = [...parsed];
+        const hasWater = list.some(
           (i) =>
             i.id === 'ing-agua' ||
             i.name.toLowerCase().includes('água') ||
@@ -55,9 +56,20 @@ export default function App() {
         );
         if (!hasWater) {
           const waterIng = INITIAL_INGREDIENTS.find((i) => i.id === 'ing-agua');
-          if (waterIng) return [waterIng, ...parsed];
+          if (waterIng) list = [waterIng, ...list];
         }
-        return parsed;
+
+        const hasNata = list.some(
+          (i) =>
+            i.id === 'ing-nata-marca-a' ||
+            i.name.toLowerCase().includes('nata marca a')
+        );
+        if (!hasNata) {
+          const nataIng = INITIAL_INGREDIENTS.find((i) => i.id === 'ing-nata-marca-a');
+          if (nataIng) list = [...list, nataIng];
+        }
+
+        return list;
       } catch {
         return INITIAL_INGREDIENTS;
       }
@@ -67,7 +79,24 @@ export default function App() {
 
   const [recipes, setRecipes] = useState<Recipe[]>(() => {
     const saved = localStorage.getItem('halehana_recipes');
-    return saved ? JSON.parse(saved) : INITIAL_RECIPES;
+    if (saved) {
+      try {
+        const parsed: Recipe[] = JSON.parse(saved);
+        return parsed.map((r) => ({
+          ...r,
+          considerStock: r.considerStock !== undefined ? r.considerStock : true,
+          showInCatalog:
+            r.showInCatalog !== undefined
+              ? r.showInCatalog
+              : (r.category?.toLowerCase().includes('base') || r.id === 'rec-base-branca')
+              ? false
+              : true,
+        }));
+      } catch {
+        return INITIAL_RECIPES;
+      }
+    }
+    return INITIAL_RECIPES;
   });
 
   const [formats, setFormats] = useState<SalesFormat[]>(() => {
@@ -152,6 +181,14 @@ export default function App() {
   const [transactionType, setTransactionType] = useState<'PAGAR' | 'RECEBER'>('PAGAR');
   const [isAddEmployeeOpen, setIsAddEmployeeOpen] = useState(false);
   const [isAddFixedCostOpen, setIsAddFixedCostOpen] = useState(false);
+  const [appToast, setAppToast] = useState<string | null>(null);
+
+  const showAppToast = (msg: string) => {
+    setAppToast(msg);
+    setTimeout(() => {
+      setAppToast((current) => (current === msg ? null : current));
+    }, 4500);
+  };
 
   // Sync to LocalStorage
   useEffect(() => {
@@ -313,6 +350,83 @@ export default function App() {
 
   const handleDeleteBatchLog = (logId: string) => {
     setBatchLogs((prev) => prev.filter((b) => b.id !== logId));
+  };
+
+  // Handler for producing a batch & deducting inventory
+  const handleProduceBatch = (
+    recipe: Recipe,
+    producedWeightGrams: number,
+    customLot?: string
+  ): { success: boolean; deductedCount: number; message: string; lowStockWarnings: string[] } => {
+    const baseWeight =
+      recipe.targetBatchWeightGrams ||
+      recipe.ingredients.reduce((acc, r) => acc + r.weightGrams, 0) ||
+      1;
+    const scale = producedWeightGrams / baseWeight;
+    const shouldDeduct = recipe.considerStock !== false;
+
+    let deductedCount = 0;
+    const lowStockWarnings: string[] = [];
+
+    if (shouldDeduct) {
+      setIngredients((prev) =>
+        prev.map((ing) => {
+          const row = recipe.ingredients.find((r) => r.ingredientId === ing.id);
+          if (!row) return ing;
+          const consumed = Math.round(row.weightGrams * scale);
+          deductedCount++;
+          const newStock = Math.max(0, ing.stockGrams - consumed);
+          if (newStock <= ing.minStockThresholdGrams) {
+            lowStockWarnings.push(`${ing.name} (restam ${(newStock / 1000).toFixed(2)}kg)`);
+          }
+          return {
+            ...ing,
+            stockGrams: newStock,
+          };
+        })
+      );
+    }
+
+    const totalCost = recipe.ingredients.reduce(
+      (sum, r) => sum + r.weightGrams * scale * r.costPerGram,
+      0
+    );
+    const costPerGram = producedWeightGrams > 0 ? totalCost / producedWeightGrams : 0.01;
+    const panettaTubCount = Math.max(1, Math.round(producedWeightGrams / 4500));
+
+    const now = new Date();
+    const dateStr = `Hoje, ${now.getHours().toString().padStart(2, '0')}:${now
+      .getMinutes()
+      .toString()
+      .padStart(2, '0')}`;
+    const generatedLot =
+      customLot?.trim() || `#${now.getFullYear()}-${Math.floor(100 + Math.random() * 900)}`;
+
+    const newLog: ProductionBatchLog = {
+      id: 'batch-' + Date.now(),
+      lotNumber: generatedLot,
+      recipeId: recipe.id,
+      recipeName: recipe.name,
+      date: dateStr,
+      producedWeightGrams,
+      totalCost,
+      costPerGram,
+      status: 'Concluído',
+      panettaTubCount,
+    };
+
+    setBatchLogs((prev) => [newLog, ...prev]);
+
+    const message = shouldDeduct
+      ? `Batelada "${recipe.name}" (${(producedWeightGrams / 1000).toFixed(1)}kg) produzida! Baixa realizada no estoque para ${deductedCount} insumos.`
+      : `Batelada intermediária "${recipe.name}" (${(producedWeightGrams / 1000).toFixed(1)}kg) registrada (sem baixa no estoque, conforme configuração da ficha).`;
+
+    return {
+      success: true,
+      deductedCount,
+      message,
+      lowStockWarnings,
+    };
   };
 
   // Handlers for finance & bills
@@ -499,6 +613,7 @@ export default function App() {
               batchLogs={batchLogs}
               onUpdateBatchLog={handleUpdateBatchLog}
               onDeleteBatchLog={handleDeleteBatchLog}
+              onProduceBatch={handleProduceBatch}
             />
           )}
 
@@ -511,11 +626,22 @@ export default function App() {
               onDeleteRecipe={handleDeleteRecipe}
               onDuplicateRecipe={handleDuplicateRecipe}
               onOpenAddRecipe={() => setIsAddRecipeOpen(true)}
+              onOpenAddIngredient={() => {
+                setEditingIngredient(null);
+                setIsAddIngredientOpen(true);
+              }}
               inventoryMap={inventoryMap}
               ingredients={ingredients}
+              onProduceBatch={handleProduceBatch}
               onSaveAsNewRecipe={(newRec) => {
                 setRecipes((prev) => [newRec, ...prev]);
                 setActiveRecipeId(newRec.id);
+              }}
+              onRestoreInitialRecipes={() => {
+                setRecipes(INITIAL_RECIPES);
+                if (INITIAL_RECIPES.length > 0) {
+                  setActiveRecipeId(INITIAL_RECIPES[0].id);
+                }
               }}
             />
           )}
@@ -530,6 +656,7 @@ export default function App() {
               onRestock={handleOpenRestockModal}
               onDeleteIngredient={handleDeleteIngredient}
               onQuickAddIngredient={handleQuickAddIngredient}
+              onSaveIngredient={handleSaveIngredient}
             />
           )}
 
@@ -588,6 +715,8 @@ export default function App() {
         onSave={handleSaveIngredient}
         onDelete={handleDeleteIngredient}
         editingIngredient={editingIngredient}
+        existingIngredients={ingredients}
+        onShowToast={showAppToast}
       />
 
       <AddRecipeModal
@@ -615,6 +744,22 @@ export default function App() {
         onClose={() => setIsAddFixedCostOpen(false)}
         onSave={(cost) => setFixedCosts((prev) => [...prev, cost])}
       />
+
+      {/* Floating Global App Toast Alert */}
+      {appToast && (
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[200] max-w-md w-[92%] px-4 py-3 bg-[#1E293B] text-white rounded-xl shadow-2xl border border-white/20 flex items-center justify-between gap-3 animate-in fade-in slide-in-from-top-4">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="material-symbols-outlined text-emerald-400 text-xl shrink-0">check_circle</span>
+            <p className="text-xs font-medium leading-relaxed truncate-2-lines">{appToast}</p>
+          </div>
+          <button
+            onClick={() => setAppToast(null)}
+            className="text-white/60 hover:text-white shrink-0 p-1 rounded-lg"
+          >
+            <span className="material-symbols-outlined text-sm">close</span>
+          </button>
+        </div>
+      )}
     </div>
   );
 }

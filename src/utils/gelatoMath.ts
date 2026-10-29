@@ -1,7 +1,8 @@
 import { RecipeIngredientRow, Ingredient, RecipeVersion, Recipe } from '../types';
 
-export const formatBRL = (value: number): string => {
-  return value.toLocaleString('pt-BR', {
+export const formatBRL = (value?: number | null): string => {
+  const num = typeof value === 'number' && !isNaN(value) ? value : 0;
+  return num.toLocaleString('pt-BR', {
     style: 'currency',
     currency: 'BRL',
     minimumFractionDigits: 2,
@@ -9,16 +10,19 @@ export const formatBRL = (value: number): string => {
   });
 };
 
-export const formatGrams = (grams: number): string => {
-  return Math.round(grams).toLocaleString('pt-BR') + 'g';
+export const formatGrams = (grams?: number | null): string => {
+  const num = typeof grams === 'number' && !isNaN(grams) ? Math.round(grams) : 0;
+  return num.toLocaleString('pt-BR') + 'g';
 };
 
-export const formatPercent = (percent: number, decimals: number = 1): string => {
-  return percent.toFixed(decimals).replace('.', ',') + '%';
+export const formatPercent = (percent?: number | null, decimals: number = 1): string => {
+  const num = typeof percent === 'number' && !isNaN(percent) ? percent : 0;
+  return num.toFixed(decimals).replace('.', ',') + '%';
 };
 
-export const formatDecimal = (value: number, decimals: number = 4): string => {
-  return value.toFixed(decimals).replace('.', ',');
+export const formatDecimal = (value?: number | null, decimals: number = 4): string => {
+  const num = typeof value === 'number' && !isNaN(value) ? value : 0;
+  return num.toFixed(decimals).replace('.', ',');
 };
 
 export interface ParameterRangeStatus {
@@ -748,4 +752,173 @@ export const exportToCSV = (filename: string, rows: (string | number)[][]) => {
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+};
+
+// ==========================================
+// DETECÇÃO DE DUPLICIDADE & CUSTO MÉDIO PONDERADO (CMP)
+// ==========================================
+
+export interface DuplicateCandidate {
+  ingredient: Ingredient;
+  matchType: 'exact' | 'partial' | 'token';
+  similarityScore: number;
+  reason: string;
+}
+
+export interface WeightedAverageResult {
+  existingWeightGrams: number;
+  newWeightGrams: number;
+  combinedWeightGrams: number;
+  existingCostPerKg: number;
+  newCostPerKg: number;
+  existingTotalCost: number;
+  newTotalCost: number;
+  combinedTotalCost: number;
+  weightedCostPerGram: number;
+  weightedCostPerKg: number;
+}
+
+/**
+ * Normaliza o nome do insumo removendo acentos, parênteses técnicos (ex: percentual de gordura) e pontuações
+ */
+export const normalizeIngredientName = (text: string = ''): string => {
+  return text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\([^)]*\)/g, ' ') // remove conteúdo entre parênteses ex: "(45% gordura)"
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+};
+
+/**
+ * Extrai palavras-chave significativas do nome do insumo
+ */
+export const extractKeywords = (text: string): string[] => {
+  const stopWords = new Set([
+    'de', 'do', 'da', 'dos', 'das', 'e', 'com', 'para', 'em', 'sem',
+    'tipo', 'marca', 'puro', 'pura', 'fresco', 'fresca', 'po', 'artesanal',
+    'industrial', 'gordura', 'kg', 'g', 'litro', 'litros', 'ml', 'cx', 'cxs'
+  ]);
+  const norm = normalizeIngredientName(text);
+  return norm
+    .split(' ')
+    .filter((w) => w.length >= 3 && !stopWords.has(w));
+};
+
+/**
+ * Detecta duplicidades ou insumos homônimos no estoque de insumos
+ */
+export const detectDuplicateIngredients = (
+  rawName: string,
+  existingIngredients: Ingredient[],
+  excludeId?: string
+): DuplicateCandidate[] => {
+  const trimmed = rawName.trim();
+  if (!trimmed || trimmed.length < 2) return [];
+
+  const normTarget = normalizeIngredientName(trimmed);
+  const targetTokens = extractKeywords(trimmed);
+  const rawTargetLower = trimmed
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+
+  const candidates: DuplicateCandidate[] = [];
+
+  for (const existing of existingIngredients) {
+    if (excludeId && existing.id === excludeId) continue;
+
+    const rawExistingLower = existing.name
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim();
+    const normExisting = normalizeIngredientName(existing.name);
+    const existingTokens = extractKeywords(existing.name);
+
+    // 1. Exact match (sem acentos ou normalizado)
+    if (rawTargetLower === rawExistingLower || normTarget === normExisting) {
+      candidates.push({
+        ingredient: existing,
+        matchType: 'exact',
+        similarityScore: 1.0,
+        reason: 'Nome idêntico já cadastrado no almoxarifado',
+      });
+      continue;
+    }
+
+    // 2. Substring / Prefix / Inclusion match (ex: "Nata" em "Nata Marca A")
+    if (
+      (normTarget.length >= 3 && normExisting.includes(normTarget)) ||
+      (normExisting.length >= 3 && normTarget.includes(normExisting))
+    ) {
+      candidates.push({
+        ingredient: existing,
+        matchType: 'partial',
+        similarityScore: 0.9,
+        reason: `Nome homônimo similar a "${existing.name}"`,
+      });
+      continue;
+    }
+
+    // 3. Token match significativo (ex: "nata", "pistache", "creme")
+    const sharedTokens = targetTokens.filter((t) => existingTokens.includes(t));
+    if (sharedTokens.length > 0) {
+      candidates.push({
+        ingredient: existing,
+        matchType: 'token',
+        similarityScore: 0.8,
+        reason: `Compartilha o insumo base "${sharedTokens.join(', ')}"`,
+      });
+      continue;
+    }
+
+    // 4. Checagem de famílias de insumos frequentes (ex: nata, creme de leite, cacau)
+    if (
+      (rawTargetLower.includes('nata') && rawExistingLower.includes('nata')) ||
+      (rawTargetLower.includes('creme de leite') && rawExistingLower.includes('creme de leite'))
+    ) {
+      candidates.push({
+        ingredient: existing,
+        matchType: 'partial',
+        similarityScore: 0.85,
+        reason: `Insumo correspondente encontrado: "${existing.name}"`,
+      });
+    }
+  }
+
+  return candidates.sort((a, b) => b.similarityScore - a.similarityScore);
+};
+
+/**
+ * Calcula o Custo Médio Ponderado (CMP) para unificação de insumos idênticos:
+ * Custo Médio = (Saldo Antigo × Custo Antigo + Saldo Novo × Custo Novo) ÷ Saldo Total
+ */
+export const calculateWeightedAverageCost = (
+  existingStockGrams: number,
+  existingCostPerGram: number,
+  newStockGrams: number,
+  newCostTotal: number
+): WeightedAverageResult => {
+  const existingTotalCost = existingStockGrams * existingCostPerGram;
+  const combinedTotalCost = existingTotalCost + newCostTotal;
+  const combinedWeightGrams = existingStockGrams + newStockGrams;
+  const weightedCostPerGram =
+    combinedWeightGrams > 0 ? combinedTotalCost / combinedWeightGrams : existingCostPerGram;
+
+  return {
+    existingWeightGrams: existingStockGrams,
+    newWeightGrams: newStockGrams,
+    combinedWeightGrams,
+    existingCostPerKg: existingCostPerGram * 1000,
+    newCostPerKg: newStockGrams > 0 ? (newCostTotal / newStockGrams) * 1000 : 0,
+    existingTotalCost,
+    newTotalCost: newCostTotal,
+    combinedTotalCost,
+    weightedCostPerGram,
+    weightedCostPerKg: weightedCostPerGram * 1000,
+  };
 };

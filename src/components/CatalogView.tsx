@@ -18,6 +18,11 @@ interface CatalogViewProps {
   batchLogs: ProductionBatchLog[];
   onUpdateBatchLog: (logId: string, newRecipeName: string, newLotNumber?: string) => void;
   onDeleteBatchLog: (logId: string) => void;
+  onProduceBatch?: (
+    recipe: Recipe,
+    producedWeightGrams: number,
+    customLot?: string
+  ) => { success: boolean; deductedCount: number; message: string; lowStockWarnings: string[] };
 }
 
 export const CatalogView: React.FC<CatalogViewProps> = ({
@@ -34,6 +39,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
   batchLogs,
   onUpdateBatchLog,
   onDeleteBatchLog,
+  onProduceBatch,
 }) => {
   // Local state for editing & deleting catalog items
   const [editingRecipeId, setEditingRecipeId] = useState<string | null>(null);
@@ -63,7 +69,12 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
   const [catalogSearch, setCatalogSearch] = useState<string>('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const categories = ['Todos', 'Clássicos', 'Frutas & Sorbets', 'Chocolates & Especiais'];
+  const categories = ['Todos', 'Clássicos', 'Frutas & Sorbets', 'Chocolates & Especiais', 'Bases Intermediárias'];
+
+  const intermediateCount = useMemo(
+    () => recipes.filter((r) => r.showInCatalog === false).length,
+    [recipes]
+  );
 
   // Critical ingredients
   const criticalItems = useMemo(
@@ -71,20 +82,40 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
     [ingredients]
   );
 
-  // Filtered recipes in catalog
+  // Filtered recipes in catalog (respeitando flag showInCatalog e busca sem acentos)
   const filteredRecipes = useMemo(() => {
+    const normalize = (t: string = '') =>
+      t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+
+    const searchNorm = normalize(catalogSearch);
+    const catNorm = normalize(catalogCategory);
+
     return recipes.filter((rec) => {
+      const recCatNorm = normalize(rec.category || '');
+      const recNameNorm = normalize(rec.name || '');
+
+      const isIntermediate = rec.showInCatalog === false;
+
+      // Se a aba for "Bases Intermediárias", mostra receitas marcadas com showInCatalog === false OU categoria 'base'
+      if (catalogCategory === 'Bases Intermediárias') {
+        if (!isIntermediate && !recCatNorm.includes('base')) return false;
+      } else {
+        // Nas demais abas comerciais, omite receitas onde showInCatalog === false (bases intermediárias de produção)
+        if (isIntermediate) return false;
+      }
+
       const matchCat =
         catalogCategory === 'Todos' ||
-        (rec.category && rec.category.toLowerCase().includes(catalogCategory.toLowerCase())) ||
-        (catalogCategory === 'Clássicos' && rec.name.toLowerCase().includes('latte')) ||
-        (catalogCategory === 'Frutas & Sorbets' && (rec.name.toLowerCase().includes('sorbet') || rec.name.toLowerCase().includes('morango'))) ||
-        (catalogCategory === 'Chocolates & Especiais' && (rec.name.toLowerCase().includes('chocolate') || rec.name.toLowerCase().includes('pistache')));
+        catalogCategory === 'Bases Intermediárias' ||
+        recCatNorm.includes(catNorm) ||
+        (catalogCategory === 'Clássicos' && recNameNorm.includes('latte')) ||
+        (catalogCategory === 'Frutas & Sorbets' && (recNameNorm.includes('sorbet') || recNameNorm.includes('morango') || recNameNorm.includes('amora') || recNameNorm.includes('fruta'))) ||
+        (catalogCategory === 'Chocolates & Especiais' && (recNameNorm.includes('chocolate') || recNameNorm.includes('pistache') || recNameNorm.includes('doce de leite')));
 
       const matchSearch =
-        catalogSearch === '' ||
-        rec.name.toLowerCase().includes(catalogSearch.toLowerCase()) ||
-        (rec.category && rec.category.toLowerCase().includes(catalogSearch.toLowerCase()));
+        searchNorm === '' ||
+        recNameNorm.includes(searchNorm) ||
+        recCatNorm.includes(searchNorm);
 
       return matchCat && matchSearch;
     });
@@ -393,22 +424,46 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
             {categories.map((cat) => {
               const active = catalogCategory === cat;
+              const isBases = cat === 'Bases Intermediárias';
               return (
                 <button
                   key={cat}
                   onClick={() => setCatalogCategory(cat)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all ${
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1 ${
                     active
-                      ? 'bg-[#F58D99] text-[#712532] shadow-2xs'
+                      ? isBases
+                        ? 'bg-[#FEF7EC] text-[#B25E00] border border-[#F7C98B] shadow-2xs'
+                        : 'bg-[#F58D99] text-[#712532] shadow-2xs'
+                      : isBases
+                      ? 'bg-[#FFF8F0] text-[#B25E00] hover:bg-[#FEF7EC]'
                       : 'bg-[#FFF0F2] text-[#544244] hover:bg-[#FBEAEC]'
                   }`}
                 >
-                  {cat}
+                  {isBases && <span className="material-symbols-outlined text-xs">science</span>}
+                  <span>{cat}</span>
+                  {isBases && (
+                    <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] bg-white/70 font-bold">
+                      {intermediateCount}
+                    </span>
+                  )}
                 </button>
               );
             })}
           </div>
         </div>
+
+        {/* Informative Banner when Viewing Intermediate Bases */}
+        {catalogCategory === 'Bases Intermediárias' && (
+          <div className="p-3 bg-[#FEF7EC] border border-[#F7C98B]/60 rounded-xl flex items-start gap-2 text-xs text-[#B25E00]">
+            <span className="material-symbols-outlined text-base mt-0.5 shrink-0">science</span>
+            <div>
+              <p className="font-bold">Bases Intermediárias & Caldas Técnicas de Produção</p>
+              <p className="text-[11px] text-[#8A4A00] mt-0.5 leading-relaxed">
+                Estas formulações possuem a flag <strong>&quot;Mostrar no Catálogo: Desativada&quot;</strong> porque são caldas-mãe utilizadas para fabricar outros sabores. Elas não aparecem no cardápio de vendas para clientes, mas você pode produzir suas bateladas para consumo nas demais receitas.
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* Catalog Items List */}
         <div>
@@ -492,9 +547,32 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                           </div>
                         )}
 
-                        <div className="flex items-center gap-1.5 mt-1 text-[11px]">
+                        <div className="flex items-center gap-1.5 mt-1 text-[11px] flex-wrap">
                           <span className="px-2 py-0.5 rounded-full font-bold bg-[#FBEAEC] text-[#98434F]">
                             {rec.category || 'Gelato Tradicional'}
+                          </span>
+                          {rec.showInCatalog === false && (
+                            <span className="px-2 py-0.5 rounded-full font-bold bg-[#FEF7EC] text-[#B25E00] border border-[#F7C98B]/50 flex items-center gap-0.5 text-[10px]">
+                              <span className="material-symbols-outlined text-[11px]">science</span>
+                              Base Intermediária
+                            </span>
+                          )}
+                          <span
+                            className={`px-2 py-0.5 rounded-full font-bold text-[10px] flex items-center gap-1 ${
+                              rec.considerStock !== false
+                                ? 'bg-[#E6FAF7] text-[#006B5F] border border-[#006B5F]/30'
+                                : 'bg-gray-100 text-[#786E70]'
+                            }`}
+                            title={
+                              rec.considerStock !== false
+                                ? 'Ao produzir esta batelada, desconta insumos do estoque'
+                                : 'Produção não desconta insumos do estoque'
+                            }
+                          >
+                            <span className="material-symbols-outlined text-[11px]">
+                              {rec.considerStock !== false ? 'inventory_2' : 'inventory'}
+                            </span>
+                            {rec.considerStock !== false ? 'Baixa Ativa' : 'Sem Baixa'}
                           </span>
                           <span className="text-[#544244]">
                             • {rec.ingredients.length} insumos balanceados
@@ -533,7 +611,10 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                     <div>
                       <span className="block text-[#877273]">Batelada:</span>
                       <strong className="text-[#22191B] font-mono block">
-                        {rec.targetBatchWeightGrams || 4500}g
+                        {(rec.targetBatchWeightGrams || 4500).toLocaleString('pt-BR')}g{' '}
+                        <span className="text-[10px] text-[#98434F] font-bold">
+                          ({rec.tubCapacityLitres && rec.tubCapacityLitres >= 60 ? '60L Tina' : `${rec.tubCapacityLitres || 5}L`})
+                        </span>
                       </strong>
                     </div>
                     <div>
@@ -542,12 +623,12 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                     </div>
                   </div>
 
-                  {/* Actions Footer: Delete Item, Nutritional Label & Open Technical Sheet */}
+                  {/* Actions Footer: Delete Item, Price, Produce & Open Technical Sheet */}
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#DAC1C2]/20">
                     <button
                       type="button"
                       onClick={() => setRecipeToDelete(rec)}
-                      className="px-2.5 py-1 rounded-full text-[#BA1A1A] hover:bg-[#FFDAD6] text-xs font-bold transition-all flex items-center gap-1 active:scale-95"
+                      className="px-2.5 py-1 rounded-full text-[#BA1A1A] hover:bg-[#FFDAD6] text-xs font-bold transition-all flex items-center gap-1 active:scale-95 cursor-pointer"
                       title="Excluir sabor do catálogo"
                     >
                       <span className="material-symbols-outlined text-sm">delete</span>
@@ -558,7 +639,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                       <button
                         type="button"
                         onClick={() => handleOpenPriceModal(rec)}
-                        className="px-3 py-1 rounded-full bg-[#98434F] text-white hover:brightness-110 text-xs font-bold transition-all flex items-center gap-1 active:scale-95 shadow-2xs"
+                        className="px-2.5 py-1 rounded-full bg-[#98434F] text-white hover:brightness-110 text-xs font-bold transition-all flex items-center gap-1 active:scale-95 shadow-2xs cursor-pointer"
                         title="Ajustar Preço de Venda e Margem"
                       >
                         <span className="material-symbols-outlined text-xs">tune</span>
@@ -567,26 +648,35 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                       <button
                         type="button"
                         onClick={() => handleStartEditRecipe(rec)}
-                        className="px-2.5 py-1 rounded-full border border-[#DAC1C2]/50 text-xs font-bold text-[#544244] hover:bg-[#FBEAEC] hover:text-[#98434F] flex items-center gap-1 active:scale-95"
+                        className="px-2 py-1 rounded-full border border-[#DAC1C2]/50 text-xs font-bold text-[#544244] hover:bg-[#FBEAEC] hover:text-[#98434F] flex items-center gap-1 active:scale-95 cursor-pointer"
                       >
                         <span className="material-symbols-outlined text-xs">edit</span>
-                        <span>Editar Nome</span>
+                        <span>Editar</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => setNutritionRecipe(rec)}
-                        className="px-3 py-1 rounded-full bg-[#E6FAF7] text-[#006B5F] hover:bg-[#006B5F] hover:text-white border border-[#006B5F]/30 text-xs font-bold transition-all flex items-center gap-1 active:scale-95"
+                        className="px-2.5 py-1 rounded-full bg-[#E6FAF7] text-[#006B5F] hover:bg-[#006B5F] hover:text-white border border-[#006B5F]/30 text-xs font-bold transition-all flex items-center gap-1 active:scale-95 cursor-pointer"
                         title="Gerar Etiqueta Nutricional no padrão ANVISA (RDC 713/2022 e IN 75/2020)"
                       >
                         <span className="material-symbols-outlined text-xs">fact_check</span>
-                        <span>Etiqueta Nutricional</span>
+                        <span>Rótulo</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => onNavigateToBatches(rec.id)}
-                        className="px-3 py-1 rounded-full bg-[#FFF0F2] text-[#98434F] hover:bg-[#98434F] hover:text-white border border-[#DAC1C2]/30 text-xs font-bold transition-all flex items-center gap-1 active:scale-95"
+                        className="px-3 py-1 rounded-full bg-[#006B5F] text-white hover:bg-[#005248] text-xs font-bold transition-all flex items-center gap-1 active:scale-95 shadow-2xs cursor-pointer"
+                        title="Produzir batelada desta receita e dar baixa nos insumos do estoque"
                       >
-                        <span>Ficha Técnica</span>
+                        <span className="material-symbols-outlined text-xs">precision_manufacturing</span>
+                        <span>Produzir</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onNavigateToBatches(rec.id)}
+                        className="px-3 py-1 rounded-full bg-[#FFF0F2] text-[#98434F] hover:bg-[#98434F] hover:text-white border border-[#DAC1C2]/30 text-xs font-bold transition-all flex items-center gap-1 active:scale-95 cursor-pointer"
+                      >
+                        <span>Ficha</span>
                         <span className="material-symbols-outlined text-xs">arrow_forward</span>
                       </button>
                     </div>
@@ -629,7 +719,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                     <div className="min-w-0">
                       <div className="text-xs font-bold text-[#22191B] truncate">{item.name}</div>
                       <div className="text-[11px] text-[#BA1A1A] font-medium">
-                        Restam {item.stockGrams}g
+                        Restam {item.category === 'Embalagens' ? `${Math.round(item.stockGrams)} un` : `${item.stockGrams}g`}
                       </div>
                     </div>
                   </div>
@@ -697,8 +787,28 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
           </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-          {batchLogs.map((log) => {
+        {batchLogs.length === 0 ? (
+          <div className="bg-white rounded-xl p-6 border border-[#DAC1C2]/30 text-center space-y-3">
+            <div className="w-12 h-12 rounded-full bg-[#FFF0F2] text-[#98434F] flex items-center justify-center mx-auto">
+              <span className="material-symbols-outlined text-2xl">soup_kitchen</span>
+            </div>
+            <div>
+              <p className="text-sm font-bold text-[#22191B]">Nenhum lote recente de produção registrado</p>
+              <p className="text-xs text-[#544244] mt-0.5">
+                Produza caldas artesanais e bateladas para registrar lotes na câmara fria.
+              </p>
+            </div>
+            <button
+              onClick={() => onNavigateToBatches()}
+              className="px-4 py-2 rounded-full bg-[#98434F] text-white text-xs font-bold hover:brightness-110 shadow-xs inline-flex items-center gap-1.5 active:scale-95 transition-all"
+            >
+              <span className="material-symbols-outlined text-sm">add</span>
+              + Produzir / Ver Bateladas
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {batchLogs.map((log) => {
             const isEditing = editingBatchId === log.id;
             return (
               <div
@@ -794,7 +904,8 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
             );
           })}
         </div>
-      </section>
+      )}
+    </section>
 
       {/* Visual Highlight Banner: Confectionery Inspiration */}
       <section className="rounded-xl overflow-hidden relative p-4 bg-[#F5E4E7] border border-[#DAC1C2]/30 flex items-center gap-3 shadow-xs">

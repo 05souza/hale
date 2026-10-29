@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Recipe, Ingredient } from '../types';
-import { formatBRL } from '../utils/gelatoMath';
+import { formatBRL, scaleIngredients } from '../utils/gelatoMath';
 
 interface EditProductPriceModalProps {
   isOpen: boolean;
@@ -19,15 +19,23 @@ export const EditProductPriceModal: React.FC<EditProductPriceModalProps> = ({
 }) => {
   const [name, setName] = useState('');
   const [category, setCategory] = useState('');
+  const [tubLitres, setTubLitres] = useState<number>(5);
+  const [autoScaleIngredients, setAutoScaleIngredients] = useState<boolean>(true);
   const [priceStr, setPriceStr] = useState('16.00');
   const [portionWeightStr, setPortionWeightStr] = useState('120');
+  const [considerStock, setConsiderStock] = useState<boolean>(true);
+  const [showInCatalog, setShowInCatalog] = useState<boolean>(true);
 
   useEffect(() => {
     if (recipe) {
       setName(recipe.name);
       setCategory(recipe.category || 'Clássicos');
+      setTubLitres(recipe.tubCapacityLitres || 5);
+      setAutoScaleIngredients(true);
       setPriceStr((recipe.targetPortionPrice || 16.0).toFixed(2));
       setPortionWeightStr((recipe.portionWeightGrams || 120).toString());
+      setConsiderStock(recipe.considerStock !== false);
+      setShowInCatalog(recipe.showInCatalog !== false);
     }
   }, [recipe, isOpen]);
 
@@ -86,12 +94,32 @@ export const EditProductPriceModal: React.FC<EditProductPriceModalProps> = ({
     const finalPrice = Math.max(0, parseFloat(priceStr.replace(',', '.')) || 16.0);
     const finalPortion = Math.max(10, parseFloat(portionWeightStr) || 120);
 
+    let updatedIngredients = recipe.ingredients;
+    let targetBatchWeight = recipe.targetBatchWeightGrams || 4500;
+
+    if (tubLitres !== (recipe.tubCapacityLitres || 5)) {
+      if (tubLitres === 60) targetBatchWeight = 54000;
+      else if (tubLitres === 10) targetBatchWeight = 9000;
+      else if (tubLitres === 5) targetBatchWeight = 4500;
+      else if (tubLitres === 2.5) targetBatchWeight = 2250;
+      else targetBatchWeight = Math.round(tubLitres * 900);
+
+      if (autoScaleIngredients && updatedIngredients && updatedIngredients.length > 0) {
+        updatedIngredients = scaleIngredients(updatedIngredients, targetBatchWeight);
+      }
+    }
+
     const updated: Recipe = {
       ...recipe,
       name: name.trim(),
       category: category.trim() || 'Gelato Artesanal',
+      tubCapacityLitres: tubLitres,
+      targetBatchWeightGrams: targetBatchWeight,
+      ingredients: updatedIngredients,
       targetPortionPrice: finalPrice,
       portionWeightGrams: finalPortion,
+      considerStock,
+      showInCatalog,
     };
 
     onSave(updated);
@@ -141,9 +169,9 @@ export const EditProductPriceModal: React.FC<EditProductPriceModalProps> = ({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <div>
-                <label className="font-bold text-[#22191B] block mb-1">Categoria da Vitrine</label>
+                <label className="font-bold text-[#22191B] block mb-1">Categoria</label>
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
@@ -158,7 +186,21 @@ export const EditProductPriceModal: React.FC<EditProductPriceModalProps> = ({
               </div>
 
               <div>
-                <label className="font-bold text-[#22191B] block mb-1">Peso da Porção (g)</label>
+                <label className="font-bold text-[#22191B] block mb-1">Capacidade da Cuba</label>
+                <select
+                  value={tubLitres}
+                  onChange={(e) => setTubLitres(parseFloat(e.target.value) || 5)}
+                  className="w-full h-10 px-2 bg-white border border-[#DAC1C2]/50 rounded-lg text-[#22191B] text-xs focus:ring-1 focus:ring-[#98434F] outline-none font-medium"
+                >
+                  <option value={60}>Tina 60L (54kg)</option>
+                  <option value={10}>Cuba 10L (9kg)</option>
+                  <option value={5}>Cuba 5L (4,5kg)</option>
+                  <option value={2.5}>Cuba 2.5L (2,25kg)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="font-bold text-[#22191B] block mb-1">Peso Porção (g)</label>
                 <input
                   type="number"
                   required
@@ -171,6 +213,26 @@ export const EditProductPriceModal: React.FC<EditProductPriceModalProps> = ({
                 />
               </div>
             </div>
+
+            {recipe && tubLitres !== (recipe.tubCapacityLitres || 5) && (
+              <div className="p-2.5 bg-[#FFF0F2] border border-[#F58D99]/40 rounded-lg flex items-center justify-between text-[11px] animate-in fade-in">
+                <span className="text-[#712532] font-medium flex items-center gap-1">
+                  <span className="material-symbols-outlined text-sm text-[#98434F]">sync</span>
+                  {tubLitres === 60
+                    ? 'Ajustar para Tina de 60L (54.000g / 12 cubas)'
+                    : `Redimensionar batelada para ${tubLitres}L`}
+                </span>
+                <label className="flex items-center gap-1.5 font-bold text-[#98434F] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={autoScaleIngredients}
+                    onChange={(e) => setAutoScaleIngredients(e.target.checked)}
+                    className="accent-[#98434F] rounded w-3.5 h-3.5"
+                  />
+                  Escalar insumos
+                </label>
+              </div>
+            )}
           </div>
 
           {/* PREÇO DE VENDA PRINCIPAL */}
@@ -307,6 +369,42 @@ export const EditProductPriceModal: React.FC<EditProductPriceModalProps> = ({
                   ? '⚠️ Margem moderada. Considere ajustar o preço para cobrir energia e folha.'
                   : '🚨 Atenção: Margem muito baixa para gelato artesanal.'}
               </p>
+            </div>
+          </div>
+
+          {/* Diretrizes de Estoque e Destinação (Critério do Usuário) */}
+          <div className="p-3 bg-white rounded-xl border border-[#DAC1C2]/40 space-y-2">
+            <span className="text-[11px] font-bold text-[#712532] flex items-center gap-1">
+              <span className="material-symbols-outlined text-sm">tune</span>
+              Flags de Estoque e Exibição
+            </span>
+
+            <div className="space-y-1.5 text-xs">
+              <label className="flex items-center justify-between gap-2 p-1.5 rounded-lg hover:bg-[#FFF8F8] cursor-pointer">
+                <span className="text-[#22191B] font-semibold flex items-center gap-1.5">
+                  <span className="material-symbols-outlined text-sm text-[#006B5F]">inventory_2</span>
+                  Considerar no estoque (dar baixa nos insumos)
+                </span>
+                <input
+                  type="checkbox"
+                  checked={considerStock}
+                  onChange={(e) => setConsiderStock(e.target.checked)}
+                  className="w-4 h-4 rounded text-[#006B5F] accent-[#006B5F] cursor-pointer"
+                />
+              </label>
+
+              <label className="flex items-center justify-between gap-2 p-1.5 rounded-lg hover:bg-[#FFF8F8] cursor-pointer">
+                <span className="text-[#22191B] font-semibold flex items-center gap-1.5">
+                  <span className="material-symbols-outlined text-sm text-[#98434F]">storefront</span>
+                  Mostrar no catálogo de produtos
+                </span>
+                <input
+                  type="checkbox"
+                  checked={showInCatalog}
+                  onChange={(e) => setShowInCatalog(e.target.checked)}
+                  className="w-4 h-4 rounded text-[#98434F] accent-[#98434F] cursor-pointer"
+                />
+              </label>
             </div>
           </div>
 
