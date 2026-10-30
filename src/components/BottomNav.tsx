@@ -26,8 +26,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onChangeTab }) 
     },
     {
       id: 'costing' as NavTabId,
-      label: 'Custos',
-      icon: 'calculate',
+      label: 'Admin',
+      icon: 'admin_panel_settings',
     },
   ];
 

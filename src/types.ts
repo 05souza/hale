@@ -76,6 +76,7 @@ export interface Recipe {
   tubCapacityLitres: number; // 5L
   portionWeightGrams: number; // e.g. 120g
   targetPortionPrice: number; // e.g. R$ 16,00
+  targetGrossMarginPercent?: number; // Margem bruta alvo/configurada (%)
   ingredients: RecipeIngredientRow[];
   maturationInstructions: string;
   churningNotes?: string;

@@ -118,6 +118,7 @@ export const EditProductPriceModal: React.FC<EditProductPriceModalProps> = ({
       ingredients: updatedIngredients,
       targetPortionPrice: finalPrice,
       portionWeightGrams: finalPortion,
+      targetGrossMarginPercent: Math.round(marginPercent),
       considerStock,
       showInCatalog,
     };

@@ -657,6 +657,8 @@ export default function App() {
                   setActiveRecipeId(INITIAL_RECIPES[0].id);
                 }
               }}
+              onUpdateBatchLog={handleUpdateBatchLog}
+              onDeleteBatchLog={handleDeleteBatchLog}
             />
           )}
 

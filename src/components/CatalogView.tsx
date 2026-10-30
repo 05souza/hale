@@ -8,16 +8,16 @@ interface CatalogViewProps {
   onNavigateToBatches: (recipeId?: string) => void;
   onNavigateToInventory: () => void;
   onNavigateToCosting: (subTab?: string) => void;
-  onOpenAddIngredient: () => void;
-  onOpenAddRecipe: () => void;
+  onOpenAddIngredient?: () => void;
+  onOpenAddRecipe?: () => void;
   onRestockIngredient: (ing: Ingredient) => void;
   ingredients: Ingredient[];
   recipes: Recipe[];
   onUpdateRecipe: (updated: Recipe) => void;
   onDeleteRecipe: (recipeId: string) => void;
   batchLogs: ProductionBatchLog[];
-  onUpdateBatchLog: (logId: string, newRecipeName: string, newLotNumber?: string) => void;
-  onDeleteBatchLog: (logId: string) => void;
+  onUpdateBatchLog?: (logId: string, newRecipeName: string, newLotNumber?: string) => void;
+  onDeleteBatchLog?: (logId: string) => void;
   onProduceBatch?: (
     recipe: Recipe,
     producedWeightGrams: number,
@@ -29,17 +29,12 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
   onNavigateToBatches,
   onNavigateToInventory,
   onNavigateToCosting,
-  onOpenAddIngredient,
-  onOpenAddRecipe,
   onRestockIngredient,
   ingredients,
   recipes,
   onUpdateRecipe,
   onDeleteRecipe,
   batchLogs,
-  onUpdateBatchLog,
-  onDeleteBatchLog,
-  onProduceBatch,
 }) => {
   // Local state for editing & deleting catalog items
   const [editingRecipeId, setEditingRecipeId] = useState<string | null>(null);
@@ -59,22 +54,48 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
     return map;
   }, [ingredients]);
 
-  // Local state for editing & deleting batch logs
-  const [editingBatchId, setEditingBatchId] = useState<string | null>(null);
-  const [editingBatchName, setEditingBatchName] = useState<string>('');
-  const [batchToDelete, setBatchToDelete] = useState<ProductionBatchLog | null>(null);
+  // Helper de cálculo real de custo da porção e margem bruta sincronizada
+  const calculateRecipePortionMetrics = (
+    recipe: Recipe,
+    invMap: Record<string, Ingredient>
+  ) => {
+    let totalBatchCost = 0;
+    let totalBatchWeight = 0;
+
+    if (recipe.ingredients && recipe.ingredients.length > 0) {
+      recipe.ingredients.forEach((ing) => {
+        const inv = invMap[ing.ingredientId];
+        const costPerGram = inv ? inv.costPerGram : (ing.costPerGram || 0.02);
+        totalBatchCost += ing.weightGrams * costPerGram;
+        totalBatchWeight += ing.weightGrams;
+      });
+    }
+
+    const batchWeight = totalBatchWeight || recipe.targetBatchWeightGrams || 4500;
+    const portionGrams = recipe.portionWeightGrams || 120;
+    const portionCost =
+      batchWeight > 0 && totalBatchCost > 0
+        ? (totalBatchCost / batchWeight) * portionGrams
+        : (recipe.targetPortionPrice || 16.0) * 0.32;
+
+    const price = recipe.targetPortionPrice || 16.0;
+    const grossProfit = price - portionCost;
+    const calculatedMargin = price > 0 ? Math.round((grossProfit / price) * 100) : 68;
+    const marginPercent =
+      recipe.targetGrossMarginPercent !== undefined
+        ? recipe.targetGrossMarginPercent
+        : calculatedMargin;
+
+    return { portionCost, price, grossProfit, marginPercent, portionGrams };
+  };
+
 
   // Filters & Search
   const [catalogCategory, setCatalogCategory] = useState<string>('Todos');
   const [catalogSearch, setCatalogSearch] = useState<string>('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const categories = ['Todos', 'Clássicos', 'Frutas & Sorbets', 'Chocolates & Especiais', 'Bases Intermediárias'];
-
-  const intermediateCount = useMemo(
-    () => recipes.filter((r) => r.showInCatalog === false).length,
-    [recipes]
-  );
+  const categories = ['Todos', 'Clássicos', 'Frutas & Sorbets', 'Chocolates & Especiais'];
 
   // Critical ingredients
   const criticalItems = useMemo(
@@ -82,7 +103,17 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
     [ingredients]
   );
 
-  // Filtered recipes in catalog (respeitando flag showInCatalog e busca sem acentos)
+  // Apenas sabores produzidos e disponíveis no catálogo
+  const producedAndAvailableRecipes = useMemo(() => {
+    return recipes.filter((rec) => {
+      const isProduced =
+        rec.isProduced || (batchLogs || []).some((b) => b.recipeId === rec.id);
+      const isAvailable = rec.showInCatalog !== false;
+      return isProduced && isAvailable;
+    });
+  }, [recipes, batchLogs]);
+
+  // Filtered recipes in catalog (respeitando busca e categoria)
   const filteredRecipes = useMemo(() => {
     const normalize = (t: string = '') =>
       t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
@@ -90,27 +121,16 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
     const searchNorm = normalize(catalogSearch);
     const catNorm = normalize(catalogCategory);
 
-    return recipes.filter((rec) => {
+    return producedAndAvailableRecipes.filter((rec) => {
       const recCatNorm = normalize(rec.category || '');
       const recNameNorm = normalize(rec.name || '');
 
-      const isIntermediate = rec.showInCatalog === false;
-
-      // Se a aba for "Bases Intermediárias", mostra receitas marcadas com showInCatalog === false OU categoria 'base'
-      if (catalogCategory === 'Bases Intermediárias') {
-        if (!isIntermediate && !recCatNorm.includes('base')) return false;
-      } else {
-        // Nas demais abas comerciais, omite receitas onde showInCatalog === false (bases intermediárias de produção)
-        if (isIntermediate) return false;
-      }
-
       const matchCat =
         catalogCategory === 'Todos' ||
-        catalogCategory === 'Bases Intermediárias' ||
         recCatNorm.includes(catNorm) ||
-        (catalogCategory === 'Clássicos' && recNameNorm.includes('latte')) ||
+        (catalogCategory === 'Clássicos' && (recNameNorm.includes('latte') || recCatNorm.includes('classic') || recNameNorm.includes('baunilha') || recNameNorm.includes('fior'))) ||
         (catalogCategory === 'Frutas & Sorbets' && (recNameNorm.includes('sorbet') || recNameNorm.includes('morango') || recNameNorm.includes('amora') || recNameNorm.includes('fruta'))) ||
-        (catalogCategory === 'Chocolates & Especiais' && (recNameNorm.includes('chocolate') || recNameNorm.includes('pistache') || recNameNorm.includes('doce de leite')));
+        (catalogCategory === 'Chocolates & Especiais' && (recNameNorm.includes('chocolate') || recNameNorm.includes('cioccolato') || recNameNorm.includes('pistache') || recNameNorm.includes('doce de leite')));
 
       const matchSearch =
         searchNorm === '' ||
@@ -119,7 +139,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
 
       return matchCat && matchSearch;
     });
-  }, [recipes, catalogCategory, catalogSearch]);
+  }, [producedAndAvailableRecipes, catalogCategory, catalogSearch]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -161,24 +181,6 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
     showToast(`Gelato "${name}" excluído do catálogo.`);
   };
 
-  const handleStartEditBatch = (log: ProductionBatchLog) => {
-    setEditingBatchId(log.id);
-    setEditingBatchName(log.recipeName);
-  };
-
-  const handleSaveBatchName = (log: ProductionBatchLog) => {
-    if (!editingBatchName.trim()) return;
-    onUpdateBatchLog(log.id, editingBatchName.trim());
-    setEditingBatchId(null);
-    showToast(`Nome do lote alterado para "${editingBatchName.trim()}"!`);
-  };
-
-  const handleConfirmDeleteBatch = () => {
-    if (!batchToDelete) return;
-    onDeleteBatchLog(batchToDelete.id);
-    setBatchToDelete(null);
-    showToast(`Registro de lote excluído com sucesso.`);
-  };
 
   return (
     <div className="space-y-6 w-full pb-24">
@@ -228,38 +230,6 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
         </div>
       )}
 
-      {/* Confirmation Modal: Delete Batch Log */}
-      {batchToDelete && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-sm w-full p-5 border border-[#DAC1C2]/50 shadow-2xl space-y-4 animate-in fade-in zoom-in-95">
-            <div className="w-12 h-12 rounded-full bg-[#FFDAD6] text-[#BA1A1A] flex items-center justify-center mx-auto">
-              <span className="material-symbols-outlined text-2xl">delete</span>
-            </div>
-            <div className="text-center space-y-1">
-              <h3 className="text-base font-bold text-[#22191B]">Excluir Lote Produzido?</h3>
-              <p className="text-xs text-[#544244]">
-                Deseja excluir o registro do lote <strong>{batchToDelete.lotNumber}</strong> ({batchToDelete.recipeName})?
-              </p>
-            </div>
-            <div className="flex gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setBatchToDelete(null)}
-                className="flex-1 py-2 px-3 rounded-full border border-[#DAC1C2]/60 text-xs font-bold text-[#544244] hover:bg-[#FBEAEC]"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmDeleteBatch}
-                className="flex-1 py-2 px-3 rounded-full bg-[#BA1A1A] text-white hover:bg-[#93000A] text-xs font-bold shadow-xs active:scale-95"
-              >
-                Excluir Lote
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Store Welcome & Daily Snapshot Banner */}
       <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#FFDADC] to-[#FBEAEC] p-4 border border-[#DAC1C2]/30 shadow-xs">
@@ -293,7 +263,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
           </span>
           <span className="text-[#006B5F] font-bold flex items-center gap-1">
             <span className="w-2 h-2 rounded-full bg-[#006B5F] animate-pulse"></span>
-            {recipes.length} Sabores no Catálogo
+            {producedAndAvailableRecipes.length} Sabores Produzidos & Disponíveis
           </span>
         </div>
       </div>
@@ -355,30 +325,38 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
             </div>
           </div>
 
-          {/* Metric 3: Gelato Mais Rentável */}
-          <div
-            onClick={() => onNavigateToBatches(recipes[0]?.id || 'rec-pistache')}
-            className="col-span-2 lg:col-span-2 bg-gradient-to-r from-white to-[#FFF0F2] rounded-xl p-4 border border-[#DAC1C2]/30 shadow-xs flex items-center justify-between cursor-pointer hover:border-[#F58D99] transition-all active:scale-99"
-          >
-            <div className="space-y-1">
-              <div className="flex items-center gap-1.5">
-                <span className="material-symbols-outlined text-[#006B5F] text-base material-symbols-fill">
-                  star
-                </span>
-                <span className="text-xs font-bold text-[#006B5F]">Gelato Destaque do Catálogo</span>
+          {/* Metric 3: Gelato Destaque do Catálogo */}
+          {(() => {
+            const featuredRecipe = producedAndAvailableRecipes[0] || recipes[0];
+            const featuredMetrics = featuredRecipe
+              ? calculateRecipePortionMetrics(featuredRecipe, inventoryMap)
+              : { price: 18, marginPercent: 68 };
+            return (
+              <div
+                onClick={() => onNavigateToBatches(featuredRecipe?.id || 'rec-pistache')}
+                className="col-span-2 lg:col-span-2 bg-gradient-to-r from-white to-[#FFF0F2] rounded-xl p-4 border border-[#DAC1C2]/30 shadow-xs flex items-center justify-between cursor-pointer hover:border-[#F58D99] transition-all active:scale-99"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-[#006B5F] text-base material-symbols-fill">
+                      star
+                    </span>
+                    <span className="text-xs font-bold text-[#006B5F]">Gelato Destaque do Catálogo</span>
+                  </div>
+                  <h4 className="text-sm md:text-base font-bold text-[#22191B]">
+                    {featuredRecipe?.name || 'Pistache Siciliano Puro'}
+                  </h4>
+                  <p className="text-xs text-[#544244]">
+                    Preço/Bola {formatBRL(featuredMetrics.price)} • Margem:{' '}
+                    <span className="text-[#006B5F] font-bold">{featuredMetrics.marginPercent}%</span>
+                  </p>
+                </div>
+                <div className="w-12 h-12 rounded-xl bg-[#FBEAEC] flex-shrink-0 flex items-center justify-center text-[#98434F] font-bold text-base shadow-inner">
+                  {featuredMetrics.marginPercent}%
+                </div>
               </div>
-              <h4 className="text-sm md:text-base font-bold text-[#22191B]">
-                {recipes[0]?.name || 'Pistache Siciliano Puro'}
-              </h4>
-              <p className="text-xs text-[#544244]">
-                Preço/Bola R$ {(recipes[0]?.targetPortionPrice || 18).toFixed(2)} • Margem:{' '}
-                <span className="text-[#006B5F] font-bold">68%</span>
-              </p>
-            </div>
-            <div className="w-12 h-12 rounded-xl bg-[#FBEAEC] flex-shrink-0 flex items-center justify-center text-[#98434F] font-bold text-base shadow-inner">
-              68%
-            </div>
-          </div>
+            );
+          })()}
         </div>
       </section>
 
@@ -391,18 +369,19 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
           <div>
             <div className="flex items-center gap-1.5">
               <span className="material-symbols-outlined text-[#98434F] text-xl">icecream</span>
-              <h3 className="text-base font-bold text-[#22191B]">Catálogo da Vitrine & Sabores</h3>
+              <h3 className="text-base font-bold text-[#22191B]">Catálogo da Vitrine & Sabores Disponíveis</h3>
             </div>
             <p className="text-xs text-[#544244]">
-              Gerencie os itens do catálogo: edite os nomes, altere formulações ou exclua produtos
+              Sabores artesanais produzidos e disponíveis em cuba para atendimento
             </p>
           </div>
           <button
-            onClick={onOpenAddRecipe}
-            className="self-start sm:self-auto px-3.5 py-1.5 rounded-full bg-[#98434F] text-white hover:brightness-110 active:scale-95 text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all"
+            onClick={() => onNavigateToBatches()}
+            className="self-start sm:self-auto px-3.5 py-1.5 rounded-full bg-[#006B5F] hover:bg-[#005248] text-white active:scale-95 text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all cursor-pointer"
+            title="Produzir uma nova batelada para incluir sabor na vitrine"
           >
-            <span className="material-symbols-outlined text-sm">add</span>
-            <span>+ Novo Sabor</span>
+            <span className="material-symbols-outlined text-sm">precision_manufacturing</span>
+            <span>+ Produzir Batelada</span>
           </button>
         </div>
 
@@ -414,7 +393,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
             </span>
             <input
               type="text"
-              placeholder="Buscar sabor no catálogo..."
+              placeholder="Buscar sabor disponível no catálogo..."
               value={catalogSearch}
               onChange={(e) => setCatalogSearch(e.target.value)}
               className="w-full pl-9 pr-3 py-1.5 bg-[#FFF8F8] border border-[#DAC1C2]/40 rounded-lg text-xs text-[#22191B] placeholder:text-[#544244]/60 focus:ring-1 focus:ring-[#98434F] outline-none"
@@ -424,68 +403,69 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
             {categories.map((cat) => {
               const active = catalogCategory === cat;
-              const isBases = cat === 'Bases Intermediárias';
               return (
                 <button
                   key={cat}
                   onClick={() => setCatalogCategory(cat)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1 ${
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1 cursor-pointer ${
                     active
-                      ? isBases
-                        ? 'bg-[#FEF7EC] text-[#B25E00] border border-[#F7C98B] shadow-2xs'
-                        : 'bg-[#F58D99] text-[#712532] shadow-2xs'
-                      : isBases
-                      ? 'bg-[#FFF8F0] text-[#B25E00] hover:bg-[#FEF7EC]'
+                      ? 'bg-[#F58D99] text-[#712532] shadow-2xs'
                       : 'bg-[#FFF0F2] text-[#544244] hover:bg-[#FBEAEC]'
                   }`}
                 >
-                  {isBases && <span className="material-symbols-outlined text-xs">science</span>}
                   <span>{cat}</span>
-                  {isBases && (
-                    <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] bg-white/70 font-bold">
-                      {intermediateCount}
-                    </span>
-                  )}
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* Informative Banner when Viewing Intermediate Bases */}
-        {catalogCategory === 'Bases Intermediárias' && (
-          <div className="p-3 bg-[#FEF7EC] border border-[#F7C98B]/60 rounded-xl flex items-start gap-2 text-xs text-[#B25E00]">
-            <span className="material-symbols-outlined text-base mt-0.5 shrink-0">science</span>
-            <div>
-              <p className="font-bold">Bases Intermediárias & Caldas Técnicas de Produção</p>
-              <p className="text-[11px] text-[#8A4A00] mt-0.5 leading-relaxed">
-                Estas formulações possuem a flag <strong>&quot;Mostrar no Catálogo: Desativada&quot;</strong> porque são caldas-mãe utilizadas para fabricar outros sabores. Elas não aparecem no cardápio de vendas para clientes, mas você pode produzir suas bateladas para consumo nas demais receitas.
-              </p>
-            </div>
-          </div>
-        )}
-
         {/* Catalog Items List */}
         <div>
           {filteredRecipes.length === 0 ? (
-            <div className="p-8 text-center bg-white rounded-xl border border-[#DAC1C2]/30 text-xs text-[#544244] space-y-2">
-              <span className="material-symbols-outlined text-3xl text-[#98434F]/50">menu_book</span>
-              <p>Nenhum sabor encontrado no catálogo com os filtros atuais.</p>
-              <button
-                onClick={onOpenAddRecipe}
-                className="px-3 py-1.5 rounded-full bg-[#FFF0F2] text-[#98434F] font-bold text-xs hover:bg-[#FBEAEC]"
-              >
-                + Adicionar primeiro sabor
-              </button>
-            </div>
+            producedAndAvailableRecipes.length === 0 ? (
+              <div className="p-8 text-center bg-white rounded-xl border border-[#DAC1C2]/30 text-xs text-[#544244] space-y-3 shadow-xs">
+                <div className="w-12 h-12 rounded-full bg-[#FFF0F2] text-[#98434F] flex items-center justify-center mx-auto">
+                  <span className="material-symbols-outlined text-2xl">soup_kitchen</span>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm font-bold text-[#22191B]">Nenhum sabor produzido disponível no catálogo</p>
+                  <p className="text-xs text-[#544244] max-w-md mx-auto">
+                    O catálogo exibe apenas os sabores já produzidos e disponíveis em cuba. Produza uma batelada na aba Bateladas para disponibilizar o sabor na vitrine.
+                  </p>
+                </div>
+                <button
+                  onClick={() => onNavigateToBatches()}
+                  className="px-4 py-2 rounded-full bg-[#006B5F] hover:bg-[#005248] text-white font-bold text-xs shadow-xs inline-flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-sm">precision_manufacturing</span>
+                  <span>Produzir Batelada Agora</span>
+                </button>
+              </div>
+            ) : (
+              <div className="p-8 text-center bg-white rounded-xl border border-[#DAC1C2]/30 text-xs text-[#544244] space-y-2">
+                <span className="material-symbols-outlined text-3xl text-[#98434F]/50">search_off</span>
+                <p>Nenhum sabor disponível corresponde à busca ou categoria selecionada.</p>
+                <button
+                  onClick={() => {
+                    setCatalogSearch('');
+                    setCatalogCategory('Todos');
+                  }}
+                  className="px-3 py-1.5 rounded-full bg-[#FFF0F2] text-[#98434F] font-bold text-xs hover:bg-[#FBEAEC] cursor-pointer"
+                >
+                  Limpar Filtros
+                </button>
+              </div>
+            )
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
               {filteredRecipes.map((rec) => {
                 const isEditing = editingRecipeId === rec.id;
-                const portionCost = rec.targetPortionPrice ? rec.targetPortionPrice * 0.32 : 5.12;
-                const margin = rec.targetPortionPrice
-                  ? Math.round(((rec.targetPortionPrice - portionCost) / rec.targetPortionPrice) * 100)
-                  : 68;
+                const latestBatch = (batchLogs || []).find((b) => b.recipeId === rec.id);
+                const { portionCost, price, marginPercent, portionGrams } = calculateRecipePortionMetrics(
+                  rec,
+                  inventoryMap
+                );
 
                 return (
                   <div
@@ -551,29 +531,18 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                           <span className="px-2 py-0.5 rounded-full font-bold bg-[#FBEAEC] text-[#98434F]">
                             {rec.category || 'Gelato Tradicional'}
                           </span>
-                          {rec.showInCatalog === false && (
-                            <span className="px-2 py-0.5 rounded-full font-bold bg-[#FEF7EC] text-[#B25E00] border border-[#F7C98B]/50 flex items-center gap-0.5 text-[10px]">
-                              <span className="material-symbols-outlined text-[11px]">science</span>
-                              Base Intermediária
+                          <span className="px-2 py-0.5 rounded-full font-bold bg-[#E6FAF7] text-[#006B5F] border border-[#006B5F]/30 flex items-center gap-1 text-[10px]">
+                            <span className="material-symbols-outlined text-[11px]">check_circle</span>
+                            Produzido & Em Cuba
+                          </span>
+                          {latestBatch && (
+                            <span
+                              className="px-2 py-0.5 rounded-full font-mono text-[10px] bg-white border border-[#DAC1C2]/60 text-[#544244] shadow-2xs"
+                              title={`Última produção: Lote ${latestBatch.lotNumber} (${latestBatch.date})`}
+                            >
+                              Lote {latestBatch.lotNumber}
                             </span>
                           )}
-                          <span
-                            className={`px-2 py-0.5 rounded-full font-bold text-[10px] flex items-center gap-1 ${
-                              rec.considerStock !== false
-                                ? 'bg-[#E6FAF7] text-[#006B5F] border border-[#006B5F]/30'
-                                : 'bg-gray-100 text-[#786E70]'
-                            }`}
-                            title={
-                              rec.considerStock !== false
-                                ? 'Ao produzir esta batelada, desconta insumos do estoque'
-                                : 'Produção não desconta insumos do estoque'
-                            }
-                          >
-                            <span className="material-symbols-outlined text-[11px]">
-                              {rec.considerStock !== false ? 'inventory_2' : 'inventory'}
-                            </span>
-                            {rec.considerStock !== false ? 'Baixa Ativa' : 'Sem Baixa'}
-                          </span>
                           <span className="text-[#544244]">
                             • {rec.ingredients.length} insumos balanceados
                           </span>
@@ -590,14 +559,14 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                     >
                       <div className="flex items-center justify-end gap-1">
                         <span className="text-sm font-bold text-[#22191B] font-mono group-hover/price:text-[#98434F]">
-                          {formatBRL(rec.targetPortionPrice || 16.0)}
+                          {formatBRL(price)}
                         </span>
                         <span className="material-symbols-outlined text-xs text-[#877273] opacity-0 group-hover/price:opacity-100 transition-opacity">
                           edit
                         </span>
                       </div>
                       <span className="text-[10px] text-[#006B5F] font-bold bg-[#E6FAF7] px-1.5 py-0.5 rounded block mt-0.5">
-                        {margin}% margem
+                        {marginPercent}% margem
                       </span>
                     </button>
                   </div>
@@ -605,7 +574,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                   {/* Detalhes Técnicos Rápidos */}
                   <div className="grid grid-cols-3 gap-1.5 sm:gap-2 pt-2 border-t border-[#DAC1C2]/20 text-[10px] sm:text-[11px] text-[#544244]">
                     <div>
-                      <span className="block text-[#877273]">Porção (120g):</span>
+                      <span className="block text-[#877273]">Porção ({portionGrams}g):</span>
                       <strong className="text-[#22191B] font-mono block">{formatBRL(portionCost)}</strong>
                     </div>
                     <div>
@@ -623,289 +592,84 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                     </div>
                   </div>
 
-                  {/* Actions Footer: Delete Item, Price, Produce & Open Technical Sheet */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#DAC1C2]/20">
+                  {/* Actions Footer: Clean UX with single source of truth for each action */}
+                  <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-[#DAC1C2]/20">
                     <button
                       type="button"
                       onClick={() => setRecipeToDelete(rec)}
-                      className="px-2.5 py-1 rounded-full text-[#BA1A1A] hover:bg-[#FFDAD6] text-xs font-bold transition-all flex items-center gap-1 active:scale-95 cursor-pointer"
-                      title="Excluir sabor do catálogo"
+                      className="w-8 h-8 rounded-lg text-[#877273] hover:text-[#BA1A1A] hover:bg-[#FFDAD6] transition-all flex items-center justify-center active:scale-95 cursor-pointer"
+                      title="Excluir sabor da vitrine e catálogo"
+                      aria-label="Excluir sabor do catálogo"
                     >
-                      <span className="material-symbols-outlined text-sm">delete</span>
-                      <span>Deletar Item</span>
+                      <span className="material-symbols-outlined text-base">delete</span>
                     </button>
 
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenPriceModal(rec)}
-                        className="px-2.5 py-1 rounded-full bg-[#98434F] text-white hover:brightness-110 text-xs font-bold transition-all flex items-center gap-1 active:scale-95 shadow-2xs cursor-pointer"
-                        title="Ajustar Preço de Venda e Margem"
-                      >
-                        <span className="material-symbols-outlined text-xs">tune</span>
-                        <span>Ajustar Preço</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleStartEditRecipe(rec)}
-                        className="px-2 py-1 rounded-full border border-[#DAC1C2]/50 text-xs font-bold text-[#544244] hover:bg-[#FBEAEC] hover:text-[#98434F] flex items-center gap-1 active:scale-95 cursor-pointer"
-                      >
-                        <span className="material-symbols-outlined text-xs">edit</span>
-                        <span>Editar</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setNutritionRecipe(rec)}
-                        className="px-2.5 py-1 rounded-full bg-[#E6FAF7] text-[#006B5F] hover:bg-[#006B5F] hover:text-white border border-[#006B5F]/30 text-xs font-bold transition-all flex items-center gap-1 active:scale-95 cursor-pointer"
-                        title="Gerar Etiqueta Nutricional no padrão ANVISA (RDC 713/2022 e IN 75/2020)"
-                      >
-                        <span className="material-symbols-outlined text-xs">fact_check</span>
-                        <span>Rótulo</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onNavigateToBatches(rec.id)}
-                        className="px-3 py-1 rounded-full bg-[#006B5F] text-white hover:bg-[#005248] text-xs font-bold transition-all flex items-center gap-1 active:scale-95 shadow-2xs cursor-pointer"
-                        title="Produzir batelada desta receita e dar baixa nos insumos do estoque"
-                      >
-                        <span className="material-symbols-outlined text-xs">precision_manufacturing</span>
-                        <span>Produzir</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onNavigateToBatches(rec.id)}
-                        className="px-3 py-1 rounded-full bg-[#FFF0F2] text-[#98434F] hover:bg-[#98434F] hover:text-white border border-[#DAC1C2]/30 text-xs font-bold transition-all flex items-center gap-1 active:scale-95 cursor-pointer"
-                      >
-                        <span>Ficha</span>
-                        <span className="material-symbols-outlined text-xs">arrow_forward</span>
-                      </button>
-                    </div>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setNutritionRecipe(rec)}
+                      className="px-3 py-1.5 rounded-lg bg-[#E6FAF7] text-[#006B5F] hover:bg-[#006B5F] hover:text-white border border-[#006B5F]/30 text-xs font-bold transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer"
+                      title="Gerar Etiqueta Nutricional no padrão ANVISA (RDC 713/2022 e IN 75/2020)"
+                    >
+                      <span className="material-symbols-outlined text-sm">fact_check</span>
+                      <span>Rótulo ANVISA</span>
+                    </button>
                   </div>
-                );
-              })}
+                </div>
+              );
+            })}
             </div>
           )}
         </div>
       </section>
 
-      {/* Grid Lateral Desktop: Alerta de Insumos Críticos + Ações Rápidas */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        {/* Alerta de Insumos Críticos */}
-        <section className="lg:col-span-7 bg-[#FFF0F2] rounded-xl p-4 border border-[#DAC1C2]/40 space-y-2.5 flex flex-col justify-between">
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5 text-[#BA1A1A]">
-                <span className="material-symbols-outlined text-base">notification_important</span>
-                <h3 className="text-xs font-bold uppercase tracking-wider">Alerta de Insumos Baixos</h3>
-              </div>
-              <span className="text-xs text-[#544244] font-medium">
-                {criticalItems.length} requerem compra
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {criticalItems.slice(0, 4).map((item) => (
-                <div
-                  key={item.id}
-                  className="flex items-center justify-between bg-white p-2.5 rounded-lg border border-[#DAC1C2]/30 shadow-2xs"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-[#FBEAEC] flex items-center justify-center text-[#98434F] flex-shrink-0">
-                      <span className="material-symbols-outlined text-base">
-                        {item.category === 'Laticínios' ? 'water_drop' : 'inventory_2'}
-                      </span>
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-[#22191B] truncate">{item.name}</div>
-                      <div className="text-[11px] text-[#BA1A1A] font-medium">
-                        Restam {item.category === 'Embalagens' ? `${Math.round(item.stockGrams)} un` : `${item.stockGrams}g`}
-                      </div>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => onRestockIngredient(item)}
-                    className="px-3 py-1 rounded-full bg-[#FFDAD6] text-[#93000A] hover:bg-[#BA1A1A] hover:text-white text-xs font-bold transition-all active:scale-95 shadow-xs flex-shrink-0 ml-2"
-                  >
-                    Repor
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Ações Rápidas */}
-        <section className="lg:col-span-5 bg-white rounded-xl p-4 border border-[#DAC1C2]/30 shadow-xs flex flex-col justify-between space-y-2.5">
-          <h3 className="text-sm font-bold text-[#22191B]">Ações Rápidas</h3>
-          <div className="grid grid-cols-3 gap-2.5 flex-1">
-            <button
-              onClick={onOpenAddIngredient}
-              className="flex flex-col items-center justify-center p-3 rounded-xl bg-[#FFF8F8] border border-[#DAC1C2]/40 hover:bg-[#FBEAEC] active:scale-95 transition-all text-center shadow-2xs"
-            >
-              <div className="w-9 h-9 rounded-full bg-[#98434F]/10 text-[#98434F] flex items-center justify-center mb-1.5">
-                <span className="material-symbols-outlined text-lg">add</span>
-              </div>
-              <span className="text-xs font-bold text-[#22191B] leading-tight">+ Novo Insumo</span>
-            </button>
-
-            <button
-              onClick={onOpenAddRecipe}
-              className="flex flex-col items-center justify-center p-3 rounded-xl bg-[#FFF8F8] border border-[#DAC1C2]/40 hover:bg-[#FBEAEC] active:scale-95 transition-all text-center shadow-2xs"
-            >
-              <div className="w-9 h-9 rounded-full bg-[#006B5F]/10 text-[#006B5F] flex items-center justify-center mb-1.5">
-                <span className="material-symbols-outlined text-lg">menu_book</span>
-              </div>
-              <span className="text-xs font-bold text-[#22191B] leading-tight">+ Novo Sabor</span>
-            </button>
-
-            <button
-              onClick={() => onNavigateToBatches()}
-              className="flex flex-col items-center justify-center p-3 rounded-xl bg-[#F58D99] text-[#712532] border border-[#98434F]/20 hover:brightness-105 active:scale-95 transition-all text-center shadow-sm"
-            >
-              <div className="w-9 h-9 rounded-full bg-white/80 text-[#98434F] flex items-center justify-center mb-1.5 shadow-xs">
-                <span className="material-symbols-outlined text-lg">calculate</span>
-              </div>
-              <span className="text-xs font-bold text-[#712532] leading-tight">Calcular Batelada</span>
-            </button>
-          </div>
-        </section>
-      </div>
-
-      {/* Lotes Recentes Produzidos (Production Batches) */}
-      <section className="space-y-2.5">
-        <div className="flex items-center justify-between px-1">
-          <div>
-            <h3 className="text-sm font-bold text-[#22191B]">Lotes Recentes Produzidos</h3>
-            <p className="text-xs text-[#544244]">Últimas caldas pasteurizadas e batidas</p>
-          </div>
-          <button
-            onClick={() => onNavigateToBatches()}
-            className="text-xs font-bold text-[#98434F] hover:underline"
-          >
-            Ver fichas
-          </button>
-        </div>
-
-        {batchLogs.length === 0 ? (
-          <div className="bg-white rounded-xl p-6 border border-[#DAC1C2]/30 text-center space-y-3">
-            <div className="w-12 h-12 rounded-full bg-[#FFF0F2] text-[#98434F] flex items-center justify-center mx-auto">
-              <span className="material-symbols-outlined text-2xl">soup_kitchen</span>
-            </div>
-            <div>
-              <p className="text-sm font-bold text-[#22191B]">Nenhum lote recente de produção registrado</p>
-              <p className="text-xs text-[#544244] mt-0.5">
-                Produza caldas artesanais e bateladas para registrar lotes na câmara fria.
-              </p>
+      {/* Alerta de Insumos Baixos (quando houver itens críticos para reposição) */}
+      {criticalItems.length > 0 && (
+        <section className="bg-[#FFF0F2] rounded-xl p-4 border border-[#DAC1C2]/40 space-y-2.5 shadow-2xs">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5 text-[#BA1A1A]">
+              <span className="material-symbols-outlined text-base">notification_important</span>
+              <h3 className="text-xs font-bold uppercase tracking-wider">Alerta de Insumos Baixos no Estoque</h3>
             </div>
             <button
-              onClick={() => onNavigateToBatches()}
-              className="px-4 py-2 rounded-full bg-[#98434F] text-white text-xs font-bold hover:brightness-110 shadow-xs inline-flex items-center gap-1.5 active:scale-95 transition-all"
+              onClick={onNavigateToInventory}
+              className="text-xs text-[#98434F] font-bold hover:underline flex items-center gap-1 cursor-pointer"
             >
-              <span className="material-symbols-outlined text-sm">add</span>
-              + Produzir / Ver Bateladas
+              <span>{criticalItems.length} requerem compra</span>
+              <span className="material-symbols-outlined text-xs">arrow_forward</span>
             </button>
           </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {batchLogs.map((log) => {
-            const isEditing = editingBatchId === log.id;
-            return (
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
+            {criticalItems.slice(0, 4).map((item) => (
               <div
-                key={log.id}
-                className="bg-white rounded-xl p-3.5 border border-[#DAC1C2]/30 shadow-xs hover:border-[#F58D99] transition-all space-y-2"
+                key={item.id}
+                className="flex items-center justify-between bg-white p-2.5 rounded-lg border border-[#DAC1C2]/30 shadow-2xs"
               >
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-3 flex-1 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-[#FBEAEC] flex items-center justify-center text-[#98434F] flex-shrink-0">
-                      <span className="material-symbols-outlined text-xl">soup_kitchen</span>
-                    </div>
-
-                    <div className="flex-1 min-w-0">
-                      {isEditing ? (
-                        <div className="flex items-center gap-1.5">
-                          <input
-                            type="text"
-                            value={editingBatchName}
-                            onChange={(e) => setEditingBatchName(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') handleSaveBatchName(log);
-                              if (e.key === 'Escape') setEditingBatchId(null);
-                            }}
-                            autoFocus
-                            className="px-2 py-0.5 text-xs font-bold bg-[#FFF8F8] border border-[#98434F] rounded outline-none"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => handleSaveBatchName(log)}
-                            className="w-6 h-6 rounded bg-[#006B5F] text-white flex items-center justify-center text-xs"
-                          >
-                            <span className="material-symbols-outlined text-xs">check</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setEditingBatchId(null)}
-                            className="w-6 h-6 rounded bg-gray-200 text-[#544244] flex items-center justify-center text-xs"
-                          >
-                            <span className="material-symbols-outlined text-xs">close</span>
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-1.5">
-                          <h4 className="text-sm font-bold text-[#22191B] truncate">
-                            {log.recipeName}
-                          </h4>
-                          <button
-                            type="button"
-                            onClick={() => handleStartEditBatch(log)}
-                            title="Editar Nome do Lote"
-                            className="w-5 h-5 rounded hover:bg-[#FBEAEC] text-[#544244] hover:text-[#98434F] flex items-center justify-center transition-colors"
-                          >
-                            <span className="material-symbols-outlined text-xs">edit</span>
-                          </button>
-                        </div>
-                      )}
-
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#FBEAEC] text-[#98434F] mt-0.5">
-                        Lote {log.lotNumber}
-                      </span>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-[#FBEAEC] flex items-center justify-center text-[#98434F] flex-shrink-0">
+                    <span className="material-symbols-outlined text-base">
+                      {item.category === 'Laticínios' ? 'water_drop' : 'inventory_2'}
+                    </span>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-[#22191B] truncate">{item.name}</div>
+                    <div className="text-[11px] text-[#BA1A1A] font-medium">
+                      Restam {item.category === 'Embalagens' ? `${Math.round(item.stockGrams)} un` : `${item.stockGrams}g`}
                     </div>
                   </div>
-
-                  <div className="text-right flex-shrink-0">
-                    <span className="text-sm font-bold text-[#22191B] font-mono block">
-                      {formatBRL(log.totalCost)}
-                    </span>
-                    <p className="text-[11px] text-[#544244]">Custo total</p>
-                  </div>
                 </div>
-
-                <div className="pt-2 border-t border-[#DAC1C2]/20 flex items-center justify-between text-xs text-[#544244]">
-                  <span className="flex items-center gap-1 font-medium text-[#22191B]">
-                    <span className="material-symbols-outlined text-sm text-[#006B5F]">scale</span>
-                    {log.producedWeightGrams.toLocaleString('pt-BR')}g produzidos
-                  </span>
-
-                  <div className="flex items-center gap-2">
-                    <span className="bg-[#F5E4E7] px-2 py-0.5 rounded text-[11px] font-mono text-[#22191B]">
-                      {formatBRL(log.costPerGram)} / g
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setBatchToDelete(log)}
-                      title="Excluir Lote"
-                      className="w-7 h-7 rounded hover:bg-[#FFDAD6] text-[#544244] hover:text-[#BA1A1A] flex items-center justify-center transition-colors"
-                    >
-                      <span className="material-symbols-outlined text-sm">delete</span>
-                    </button>
-                  </div>
-                </div>
+                <button
+                  onClick={() => onRestockIngredient(item)}
+                  className="px-3 py-1 rounded-full bg-[#FFDAD6] text-[#93000A] hover:bg-[#BA1A1A] hover:text-white text-xs font-bold transition-all active:scale-95 shadow-xs flex-shrink-0 ml-2 cursor-pointer"
+                >
+                  Repor
+                </button>
               </div>
-            );
-          })}
-        </div>
+            ))}
+          </div>
+        </section>
       )}
-    </section>
+
 
       {/* Visual Highlight Banner: Confectionery Inspiration */}
       <section className="rounded-xl overflow-hidden relative p-4 bg-[#F5E4E7] border border-[#DAC1C2]/30 flex items-center gap-3 shadow-xs">

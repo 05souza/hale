@@ -401,10 +401,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             </button>
             <button
               onClick={onOpenAddIngredient}
-              className="h-9 bg-[#98434F] text-white hover:brightness-110 font-bold text-xs px-3.5 rounded-lg flex items-center gap-1 shadow-xs active:scale-95 transition-all"
+              title="Cadastrar insumo completo com especificações físico-químicas e nutricionais"
+              className="h-9 bg-[#98434F] text-white hover:brightness-110 font-bold text-xs px-3.5 rounded-lg flex items-center gap-1.5 shadow-xs active:scale-95 transition-all cursor-pointer"
             >
-              <span className="material-symbols-outlined text-base">add</span>
-              <span>Insumo</span>
+              <span className="material-symbols-outlined text-base">post_add</span>
+              <span>+ Cadastro Completo</span>
             </button>
           </div>
         </div>
@@ -489,10 +490,12 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           </div>
           <button
             type="submit"
-            aria-label="Inserir linha rápida"
-            className="col-span-2 h-8 bg-[#F58D99] text-[#712532] hover:brightness-105 active:scale-95 font-bold rounded-lg flex items-center justify-center transition-all shadow-xs"
+            aria-label="Dar entrada rápida"
+            title="Lançar entrada rápida no estoque com cálculo automático de custo/g"
+            className="col-span-2 h-8 bg-[#F58D99] text-[#712532] hover:brightness-105 active:scale-95 font-bold rounded-lg flex items-center justify-center gap-1 transition-all shadow-xs cursor-pointer text-xs"
           >
-            <span className="material-symbols-outlined text-lg">add_circle</span>
+            <span className="material-symbols-outlined text-base">add_circle</span>
+            <span className="hidden sm:inline">Entrada</span>
           </button>
         </div>
 

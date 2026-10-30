@@ -32,6 +32,8 @@ interface BatchesViewProps {
   ) => { success: boolean; deductedCount: number; message: string; lowStockWarnings: string[] };
   onSaveAsNewRecipe?: (recipe: Recipe) => void;
   onRestoreInitialRecipes?: () => void;
+  onUpdateBatchLog?: (logId: string, newRecipeName: string, newLotNumber?: string) => void;
+  onDeleteBatchLog?: (logId: string) => void;
 }
 
 export const BatchesView: React.FC<BatchesViewProps> = ({
@@ -49,9 +51,41 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
   onProduceBatch,
   onSaveAsNewRecipe,
   onRestoreInitialRecipes,
+  onUpdateBatchLog,
+  onDeleteBatchLog,
 }) => {
   const currentRecipe =
     recipes.find((r) => r.id === activeRecipeId) || recipes[0] || null;
+
+  // Estado para edição e exclusão de Lotes Recentes Produzidos
+  const [editingBatchId, setEditingBatchId] = useState<string | null>(null);
+  const [editingBatchName, setEditingBatchName] = useState<string>('');
+  const [batchToDelete, setBatchToDelete] = useState<ProductionBatchLog | null>(null);
+
+  const handleStartEditBatch = (log: ProductionBatchLog) => {
+    setEditingBatchId(log.id);
+    setEditingBatchName(log.recipeName);
+  };
+
+  const handleSaveBatchName = (log: ProductionBatchLog) => {
+    if (!editingBatchName.trim()) return;
+    if (onUpdateBatchLog) {
+      onUpdateBatchLog(log.id, editingBatchName.trim());
+    }
+    setEditingBatchId(null);
+    setSaveToast(`Nome do lote alterado para "${editingBatchName.trim()}"!`);
+    setTimeout(() => setSaveToast(null), 3000);
+  };
+
+  const handleConfirmDeleteBatch = () => {
+    if (!batchToDelete) return;
+    if (onDeleteBatchLog) {
+      onDeleteBatchLog(batchToDelete.id);
+    }
+    setBatchToDelete(null);
+    setSaveToast(`Registro de lote excluído com sucesso.`);
+    setTimeout(() => setSaveToast(null), 3000);
+  };
 
   // Visão Clean vs Visão Detalhada/Edição:
   // false = Visão Clean (apenas nomes das receitas, cartões limpos e ações)
@@ -662,6 +696,39 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
         </div>
       )}
 
+      {/* Confirmation Modal: Delete Batch Log */}
+      {batchToDelete && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-5 border border-[#DAC1C2]/50 shadow-2xl space-y-4 animate-in fade-in zoom-in-95">
+            <div className="w-12 h-12 rounded-full bg-[#FFDAD6] text-[#BA1A1A] flex items-center justify-center mx-auto">
+              <span className="material-symbols-outlined text-2xl">delete</span>
+            </div>
+            <div className="text-center space-y-1">
+              <h3 className="text-base font-bold text-[#22191B]">Excluir Lote Produzido?</h3>
+              <p className="text-xs text-[#544244]">
+                Deseja excluir o registro do lote <strong>{batchToDelete.lotNumber}</strong> ({batchToDelete.recipeName})?
+              </p>
+            </div>
+            <div className="flex gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setBatchToDelete(null)}
+                className="flex-1 py-2 px-3 rounded-full border border-[#DAC1C2]/60 text-xs font-bold text-[#544244] hover:bg-[#FBEAEC]"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDeleteBatch}
+                className="flex-1 py-2 px-3 rounded-full bg-[#BA1A1A] text-white hover:bg-[#93000A] text-xs font-bold shadow-xs active:scale-95"
+              >
+                Excluir Lote
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {!isEditingRecipe ? (
         /* VISÃO CLEAN DE RECEITAS (APENAS NOMES DAS RECEITAS E AÇÕES DIRETAS) */
         <div className="space-y-4 animate-in fade-in duration-200">
@@ -852,8 +919,8 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
                         className="flex-1 py-1.5 px-3 rounded-xl bg-[#98434F] hover:brightness-110 text-white text-xs font-bold shadow-2xs flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
                         title="Abrir tabela de insumos, balanço, dicas e preço"
                       >
-                        <span className="material-symbols-outlined text-sm">edit_document</span>
-                        <span>Editar</span>
+                        <span className="material-symbols-outlined text-sm">menu_book</span>
+                        <span>Ficha Técnica</span>
                       </button>
 
                       <button
@@ -901,14 +968,17 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
       ) : (
         /* VISÃO COMPLETA DE FORMULAÇÃO & EDIÇÃO (TABELA DE INSUMOS, BALANÇO, DICAS E PREÇO) */
         <div className="space-y-4 animate-in fade-in duration-200">
-          {/* Barra de Navegação Superior para Voltar à Lista Clean */}
+          {/* Barra de Navegação Superior: Retorno à Lista Clean */}
           <div className="bg-white rounded-2xl p-3 sm:p-4 border border-[#DAC1C2]/40 shadow-xs flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setIsEditingRecipe(false)}
+                onClick={() => {
+                  setIsEditingRecipe(false);
+                  setIsEditingFormulation(false);
+                }}
                 className="px-3.5 py-1.5 rounded-xl bg-[#FFF0F2] hover:bg-[#FBEAEC] text-[#98434F] border border-[#F58D99]/50 text-xs font-bold shadow-2xs flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
-                title="Voltar para a visão limpa com o nome de todas as receitas"
+                title="Voltar para a visão limpa com todas as receitas"
               >
                 <span className="material-symbols-outlined text-base">arrow_back</span>
                 <span>Voltar para Minhas Receitas</span>
@@ -918,7 +988,7 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
 
               <div className="flex items-center gap-1.5">
                 <span className="hidden md:inline-block text-xs font-semibold text-[#877273]">
-                  Editando:
+                  Receita Ativa:
                 </span>
                 <span className="text-xs sm:text-sm font-black text-[#22191B] truncate max-w-[180px] sm:max-w-xs">
                   {currentRecipe.name}
@@ -927,32 +997,10 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
             </div>
 
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsEditingRecipe(false);
-                  setIsEditingFormulation(false);
-                  setSaveToast('Edição concluída com sucesso!');
-                  setTimeout(() => setSaveToast(null), 3000);
-                }}
-                className="px-3.5 py-1.5 rounded-xl bg-[#006B5F] hover:bg-[#00544a] text-white text-xs font-bold shadow-xs flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
-                title="Concluir edição e voltar para a lista limpa"
-              >
-                <span className="material-symbols-outlined text-base">check</span>
-                <span>Concluir & Fechar</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  onOpenAddRecipe();
-                }}
-                className="px-3 py-1.5 rounded-xl bg-[#98434F] hover:brightness-110 text-white text-xs font-bold shadow-xs flex items-center gap-1 active:scale-95 transition-all cursor-pointer"
-                title="Criar nova batelada"
-              >
-                <span className="material-symbols-outlined text-base">add</span>
-                <span>+ Nova</span>
-              </button>
+              <span className="text-[11px] font-semibold text-[#006B5F] bg-[#E6FAF7] border border-[#006B5F]/20 px-2.5 py-1 rounded-lg flex items-center gap-1.5 shadow-2xs">
+                <span className="material-symbols-outlined text-xs">sync_saved_locally</span>
+                <span>Auto-Salvo</span>
+              </span>
             </div>
           </div>
 
@@ -1111,17 +1159,6 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
               <span>v{currentRecipe.version || (currentRecipe.versionHistory?.length || 1)}</span>
             </button>
 
-            {/* Balancer Action Button */}
-            <button
-              type="button"
-              onClick={() => setIsBalancerOpen(true)}
-              className="px-2.5 sm:px-3 py-1 rounded-lg bg-[#98434F] hover:brightness-110 text-white text-[11px] sm:text-xs font-bold shadow-xs transition-all flex items-center gap-1 active:scale-95"
-              title="Balanceamento Automático ao Adicionar Flavorizante"
-            >
-              <span className="material-symbols-outlined text-sm">balance</span>
-              <span className="hidden sm:inline">Balancear Sabor</span>
-              <span className="sm:hidden">Balancear</span>
-            </button>
 
             {onDeleteRecipe && (
               <button
@@ -1204,59 +1241,29 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
             </button>
           </div>
 
-          {/* Actions: Produzir / Editar Batelada Pronta / Concluir Edição */}
+          {/* Actions: Editar Batelada Pronta / Concluir Edição */}
           <div className="flex items-center gap-2 ml-auto">
             {isProduced && !isEditingFormulation ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setIsEditingFormulation(true)}
-                  className="px-3 py-1.5 rounded-lg bg-[#FFF0F2] hover:bg-[#FBEAEC] text-[#98434F] border border-[#F58D99]/60 text-xs font-bold shadow-2xs flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
-                  title="Abrir grade de formulação e liberar edição de pesos e insumos"
-                >
-                  <span className="material-symbols-outlined text-base">edit_document</span>
-                  <span>Editar Batelada Pronta</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleOpenProduceModal}
-                  className="px-3.5 py-1.5 rounded-lg bg-[#006B5F] hover:bg-[#00544a] text-white text-xs font-bold shadow-xs flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
-                  title="Produzir um novo lote desta mesma receita"
-                >
-                  <span className="material-symbols-outlined text-base">precision_manufacturing</span>
-                  <span>Produzir Novo Lote</span>
-                </button>
-              </>
-            ) : isEditingFormulation ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setIsEditingFormulation(false)}
-                  className="px-3.5 py-1.5 rounded-lg bg-[#006B5F] hover:bg-[#00544a] text-white text-xs font-bold shadow-xs flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
-                  title="Concluir modo de edição e proteger a receita"
-                >
-                  <span className="material-symbols-outlined text-base">done_all</span>
-                  <span>Concluir Edição</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleOpenProduceModal}
-                  className="px-3 py-1.5 rounded-lg bg-[#FFF8F8] hover:bg-[#FBEAEC] text-[#98434F] border border-[#DAC1C2]/50 text-xs font-bold shadow-2xs flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
-                >
-                  <span className="material-symbols-outlined text-base">precision_manufacturing</span>
-                  <span>Produzir Batelada</span>
-                </button>
-              </>
-            ) : (
               <button
                 type="button"
-                onClick={handleOpenProduceModal}
-                className="px-3.5 py-1.5 rounded-lg bg-[#006B5F] hover:bg-[#00544a] text-white text-xs font-bold shadow-xs flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+                onClick={() => setIsEditingFormulation(true)}
+                className="px-3 py-1.5 rounded-lg bg-[#FFF0F2] hover:bg-[#FBEAEC] text-[#98434F] border border-[#F58D99]/60 text-xs font-bold shadow-2xs flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+                title="Abrir grade de formulação e liberar edição de pesos e insumos"
               >
-                <span className="material-symbols-outlined text-base">precision_manufacturing</span>
-                <span>Produzir & Baixar Estoque</span>
+                <span className="material-symbols-outlined text-base">edit_document</span>
+                <span>Editar Batelada Pronta</span>
               </button>
-            )}
+            ) : isEditingFormulation ? (
+              <button
+                type="button"
+                onClick={() => setIsEditingFormulation(false)}
+                className="px-3.5 py-1.5 rounded-lg bg-[#006B5F] hover:bg-[#00544a] text-white text-xs font-bold shadow-xs flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+                title="Concluir modo de edição e proteger a receita"
+              >
+                <span className="material-symbols-outlined text-base">done_all</span>
+                <span>Concluir Edição</span>
+              </button>
+            ) : null}
           </div>
         </div>
 
@@ -1396,26 +1403,12 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
                     </p>
                   </div>
 
-                  {/* Ações Rápidas: Editar ou Nova Batelada */}
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <button
-                      type="button"
-                      onClick={() => setIsEditingFormulation(true)}
-                      className="px-3.5 py-2 rounded-xl bg-[#FFF0F2] hover:bg-[#FBEAEC] text-[#98434F] border border-[#F58D99]/60 text-xs font-bold shadow-2xs flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
-                      title="Exibir grade de formulação e liberar edição de pesos e insumos"
-                    >
-                      <span className="material-symbols-outlined text-base">edit_document</span>
-                      <span>Editar Batelada Pronta</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={onOpenAddRecipe}
-                      className="px-3.5 py-2 rounded-xl bg-[#98434F] hover:brightness-110 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
-                      title="Criar nova receita / batelada"
-                    >
-                      <span className="material-symbols-outlined text-base">add_circle</span>
-                      <span>+ Nova Batelada</span>
-                    </button>
+                  {/* Status Indicator */}
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-[#006B5F] bg-[#E6FAF7] border border-[#006B5F]/20 px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5 shadow-2xs">
+                      <span className="material-symbols-outlined text-sm">inventory</span>
+                      <span>Disponível em Cuba</span>
+                    </span>
                   </div>
                 </div>
 
@@ -2281,6 +2274,153 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
       </div>
     </div>
   )}
+
+      {/* ======================================================== */}
+      {/* LOTES RECENTES PRODUZIDOS (ÚLTIMAS CALDAS PASTEURIZADAS E BATIDAS) */}
+      {/* ======================================================== */}
+      <section className="space-y-3 pt-6 border-t border-[#DAC1C2]/30 mt-8">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-[#E6FAF7] text-[#006B5F] flex items-center justify-center border border-[#006B5F]/20">
+              <span className="material-symbols-outlined text-xl">history</span>
+            </div>
+            <div>
+              <h3 className="text-sm sm:text-base font-bold text-[#22191B]">Lotes Recentes Produzidos</h3>
+              <p className="text-xs text-[#544244]">Últimas caldas pasteurizadas e batidas</p>
+            </div>
+          </div>
+          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#FFF0F2] text-[#98434F] self-start sm:self-auto border border-[#F58D99]/30">
+            {batchLogs.length} {batchLogs.length === 1 ? 'lote registrado' : 'lotes registrados'}
+          </span>
+        </div>
+
+        {batchLogs.length === 0 ? (
+          <div className="bg-white rounded-xl p-6 border border-[#DAC1C2]/30 text-center space-y-3 shadow-xs">
+            <div className="w-12 h-12 rounded-full bg-[#FFF0F2] text-[#98434F] flex items-center justify-center mx-auto">
+              <span className="material-symbols-outlined text-2xl">soup_kitchen</span>
+            </div>
+            <div>
+              <p className="text-sm font-bold text-[#22191B]">Nenhum lote recente de produção registrado</p>
+              <p className="text-xs text-[#544244] mt-0.5">
+                Produza caldas artesanais e bateladas para registrar lotes na câmara fria.
+              </p>
+            </div>
+            <button
+              onClick={handleOpenProduceModal}
+              className="px-4 py-2 rounded-full bg-[#006B5F] hover:bg-[#00544a] text-white text-xs font-bold shadow-xs inline-flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-sm">precision_manufacturing</span>
+              <span>+ Produzir Batelada Agora</span>
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {batchLogs.map((log) => {
+              const isEditing = editingBatchId === log.id;
+              return (
+                <div
+                  key={log.id}
+                  className="bg-white rounded-xl p-3.5 border border-[#DAC1C2]/30 shadow-xs hover:border-[#F58D99] transition-all space-y-2.5 flex flex-col justify-between"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-[#FBEAEC] flex items-center justify-center text-[#98434F] flex-shrink-0">
+                        <span className="material-symbols-outlined text-xl">soup_kitchen</span>
+                      </div>
+
+                      <div className="flex-1 min-w-0">
+                        {isEditing ? (
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              value={editingBatchName}
+                              onChange={(e) => setEditingBatchName(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') handleSaveBatchName(log);
+                                if (e.key === 'Escape') setEditingBatchId(null);
+                              }}
+                              autoFocus
+                              className="px-2 py-0.5 text-xs font-bold bg-[#FFF8F8] border border-[#98434F] rounded outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleSaveBatchName(log)}
+                              className="w-6 h-6 rounded bg-[#006B5F] text-white flex items-center justify-center text-xs"
+                            >
+                              <span className="material-symbols-outlined text-xs">check</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingBatchId(null)}
+                              className="w-6 h-6 rounded bg-gray-200 text-[#544244] flex items-center justify-center text-xs"
+                            >
+                              <span className="material-symbols-outlined text-xs">close</span>
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-1.5">
+                            <h4 className="text-sm font-bold text-[#22191B] truncate">
+                              {log.recipeName}
+                            </h4>
+                            <button
+                              type="button"
+                              onClick={() => handleStartEditBatch(log)}
+                              title="Editar Nome do Lote"
+                              className="w-5 h-5 rounded hover:bg-[#FBEAEC] text-[#544244] hover:text-[#98434F] flex items-center justify-center transition-colors"
+                            >
+                              <span className="material-symbols-outlined text-xs">edit</span>
+                            </button>
+                          </div>
+                        )}
+
+                        <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                          <span className="inline-flex items-center px-2 py-0.2 rounded-full text-[10px] font-mono font-bold bg-[#FBEAEC] text-[#98434F]">
+                            Lote {log.lotNumber}
+                          </span>
+                          <span className="text-[10px] text-[#877273]">
+                            {log.date}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="text-right flex-shrink-0">
+                      <span className="text-sm font-bold text-[#22191B] font-mono block">
+                        {formatBRL(log.totalCost)}
+                      </span>
+                      <p className="text-[10px] text-[#544244]">Custo total</p>
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-[#DAC1C2]/20 flex items-center justify-between text-xs text-[#544244]">
+                    <span className="flex items-center gap-1 font-medium text-[#22191B]">
+                      <span className="material-symbols-outlined text-sm text-[#006B5F]">scale</span>
+                      {log.producedWeightGrams.toLocaleString('pt-BR')}g
+                      <span className="text-[#877273] font-normal hidden sm:inline">
+                        ({log.panettaTubCount || 1} {log.panettaTubCount === 1 ? 'cuba' : 'cubas'})
+                      </span>
+                    </span>
+
+                    <div className="flex items-center gap-2">
+                      <span className="bg-[#F5E4E7] px-2 py-0.5 rounded text-[11px] font-mono text-[#22191B]">
+                        {formatBRL(log.costPerGram)} / g
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setBatchToDelete(log)}
+                        title="Excluir Lote"
+                        className="w-7 h-7 rounded hover:bg-[#FFDAD6] text-[#544244] hover:text-[#BA1A1A] flex items-center justify-center transition-colors cursor-pointer"
+                      >
+                        <span className="material-symbols-outlined text-sm">delete</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       {/* Custom Scale Modal */}
       {showCustomModal && (
