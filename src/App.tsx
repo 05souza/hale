@@ -246,15 +246,7 @@ export default function App() {
   // ========================================================
   useEffect(() => {
     const unsub = subscribeEmployees((remote) => {
-      setEmployees((prev) => {
-        // Envia para o Firestore qualquer colaborador que estava salvo apenas no celular/localmente
-        prev.forEach((localEmp) => {
-          if (!remote.some((re) => re.id === localEmp.id)) {
-            saveEmployeeCloud(localEmp);
-          }
-        });
-        return remote;
-      });
+      setEmployees(remote);
     }, employees);
     return () => unsub();
   }, []);
@@ -594,6 +586,7 @@ export default function App() {
   const handleDeleteEmployee = (empId: string) => {
     setEmployees((prev) => prev.filter((e) => e.id !== empId));
     deleteEmployeeCloud(empId);
+    showAppToast('Colaborador removido da equipe com sucesso.');
     if (currentUser && currentUser.id === empId) {
       handleLogout();
     }

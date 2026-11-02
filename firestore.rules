@@ -25,5 +25,8 @@ service cloud.firestore {
     match /test/{docId} {
       allow read, write: if true;
     }
+    match /_system/{docId} {
+      allow read, write: if true;
+    }
   }
 }

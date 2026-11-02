@@ -51,12 +51,25 @@ export const COLLECTIONS = {
   BATCH_LOGS: 'batchLogs',
 } as const;
 
-// Helper to seed a collection if it is completely empty
+// Helper to seed a collection only ONCE on initial deployment.
+// Never re-seeds if documents were deleted by the user!
 async function seedCollectionIfEmpty<T extends { id: string }>(
   collectionName: string,
   initialItems: T[]
 ) {
   try {
+    const localSeedKey = `halehana_seeded_${collectionName}`;
+    if (typeof window !== 'undefined' && localStorage.getItem(localSeedKey)) {
+      return;
+    }
+
+    const systemDocRef = doc(db, '_system', 'seed_status');
+    const systemSnap = await getDocFromServer(systemDocRef).catch(() => null);
+    if (systemSnap && systemSnap.exists() && systemSnap.data()?.[collectionName]) {
+      if (typeof window !== 'undefined') localStorage.setItem(localSeedKey, 'true');
+      return;
+    }
+
     const colRef = collection(db, collectionName);
     const snap = await getDocs(colRef);
     if (snap.empty && initialItems.length > 0) {
@@ -65,7 +78,12 @@ async function seedCollectionIfEmpty<T extends { id: string }>(
         const docRef = doc(db, collectionName, item.id);
         batch.set(docRef, item);
       });
+      batch.set(systemDocRef, { [collectionName]: true }, { merge: true });
       await batch.commit();
+      if (typeof window !== 'undefined') localStorage.setItem(localSeedKey, 'true');
+    } else {
+      await setDoc(systemDocRef, { [collectionName]: true }, { merge: true });
+      if (typeof window !== 'undefined') localStorage.setItem(localSeedKey, 'true');
     }
   } catch (err) {
     console.error(`Erro ao semear coleção ${collectionName}:`, err);
@@ -79,16 +97,14 @@ export function subscribeEmployees(
 ) {
   const colRef = collection(db, COLLECTIONS.EMPLOYEES);
 
-  // Check if we should seed initial employees
   seedCollectionIfEmpty(COLLECTIONS.EMPLOYEES, initialEmployees);
 
   return onSnapshot(
     colRef,
     (snapshot) => {
-      if (!snapshot.empty) {
-        const items = snapshot.docs.map((d) => d.data() as Employee);
-        onData(items);
-      }
+      // Unconditionally map all current documents, respecting deletions
+      const items = snapshot.docs.map((d) => d.data() as Employee);
+      onData(items);
     },
     (err) => {
       console.error('Erro na sincronização de colaboradores:', err);
@@ -126,10 +142,8 @@ export function subscribeIngredients(
   return onSnapshot(
     colRef,
     (snapshot) => {
-      if (!snapshot.empty) {
-        const items = snapshot.docs.map((d) => d.data() as Ingredient);
-        onData(items);
-      }
+      const items = snapshot.docs.map((d) => d.data() as Ingredient);
+      onData(items);
     },
     (err) => {
       console.error('Erro na sincronização de insumos:', err);
@@ -167,10 +181,8 @@ export function subscribeRecipes(
   return onSnapshot(
     colRef,
     (snapshot) => {
-      if (!snapshot.empty) {
-        const items = snapshot.docs.map((d) => d.data() as Recipe);
-        onData(items);
-      }
+      const items = snapshot.docs.map((d) => d.data() as Recipe);
+      onData(items);
     },
     (err) => {
       console.error('Erro na sincronização de receitas:', err);
@@ -208,10 +220,8 @@ export function subscribeFixedCosts(
   return onSnapshot(
     colRef,
     (snapshot) => {
-      if (!snapshot.empty) {
-        const items = snapshot.docs.map((d) => d.data() as FixedCostItem);
-        onData(items);
-      }
+      const items = snapshot.docs.map((d) => d.data() as FixedCostItem);
+      onData(items);
     },
     (err) => {
       console.error('Erro na sincronização de custos fixos:', err);
@@ -249,10 +259,8 @@ export function subscribeBatchLogs(
   return onSnapshot(
     colRef,
     (snapshot) => {
-      if (!snapshot.empty) {
-        const items = snapshot.docs.map((d) => d.data() as ProductionBatchLog);
-        onData(items);
-      }
+      const items = snapshot.docs.map((d) => d.data() as ProductionBatchLog);
+      onData(items);
     },
     (err) => {
       console.error('Erro na sincronização de bateladas:', err);
@@ -290,10 +298,8 @@ export function subscribeBills(
   return onSnapshot(
     colRef,
     (snapshot) => {
-      if (!snapshot.empty) {
-        const items = snapshot.docs.map((d) => d.data() as FinancialBill);
-        onData(items);
-      }
+      const items = snapshot.docs.map((d) => d.data() as FinancialBill);
+      onData(items);
     },
     (err) => {
       console.error('Erro na sincronização financeira:', err);
