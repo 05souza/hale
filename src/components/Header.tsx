@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { AuthUser } from '../types';
 
 interface HeaderProps {
@@ -20,6 +20,24 @@ export const Header: React.FC<HeaderProps> = ({
   const isAdmin = currentUser?.roleType === 'admin';
   const isMaster = currentUser?.isMaster;
 
+  // Monitoramento do status de conexão à nuvem em tempo real
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+
+  useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
   return (
     <header className="sticky top-0 z-40 w-full bg-[#FFF8F8] border-b border-[#DAC1C2]/30 shadow-xs backdrop-blur-md">
       <div className="flex items-center justify-between px-3 sm:px-6 lg:px-8 h-16 max-w-7xl mx-auto">
@@ -40,23 +58,33 @@ export const Header: React.FC<HeaderProps> = ({
             />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xl font-bold tracking-tight text-[#98434F] leading-none">
-                Hale Hana
-              </span>
-              <span
-                className="hidden sm:inline-flex items-center gap-1 text-[10px] text-[#006B5F] font-bold bg-[#E6FAF7] border border-[#006B5F]/30 px-2 py-0.5 rounded-full shadow-2xs"
-                title="Banco de dados em nuvem conectado e sincronizado em tempo real"
-              >
-                <span className="material-symbols-outlined text-[13px]">cloud_done</span>
-                <span>Nuvem Ativa</span>
-              </span>
-            </div>
+            <span className="text-xl font-bold tracking-tight text-[#98434F] leading-none">
+              Hale Hana
+            </span>
           </div>
         </div>
 
         {/* Right Action Icons & User Status */}
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-2.5">
+          {/* Cloud Sync Status Icon (Apenas imagem: Nuvem Verde / Nuvem Interrompida) */}
+          <div
+            className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center transition-all ${
+              isOnline
+                ? 'text-[#006B5F] bg-[#E6FAF7]/80'
+                : 'text-[#BA1A1A] bg-[#FFDAD6]/90 animate-pulse'
+            }`}
+            title={
+              isOnline
+                ? 'Conectado à nuvem (Firestore em tempo real)'
+                : 'Conexão interrompida com a nuvem'
+            }
+            aria-label={isOnline ? 'Nuvem Conectada' : 'Nuvem Interrompida'}
+          >
+            <span className="material-symbols-outlined text-xl sm:text-2xl">
+              {isOnline ? 'cloud_done' : 'cloud_off'}
+            </span>
+          </div>
+
           {/* Notifications Button */}
           <button
             onClick={onOpenNotifications}
