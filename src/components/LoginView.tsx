@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Employee, AuthUser } from '../types';
 import { MASTER_ADMIN_CREDENTIALS } from '../data/initialData';
+import { verifyPassword } from '../utils/security';
 
 interface LoginViewProps {
   employees: Employee[];
@@ -14,7 +15,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ employees, onLogin }) => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleLoginSubmit = (e: React.FormEvent) => {
+  const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
@@ -28,24 +29,26 @@ export const LoginView: React.FC<LoginViewProps> = ({ employees, onLogin }) => {
 
     setIsLoading(true);
 
-    setTimeout(() => {
+    try {
       // 1. Check Master Admin (Hidden from team registry)
-      if (
-        cleanUser === MASTER_ADMIN_CREDENTIALS.username.toLowerCase() &&
-        cleanPass === MASTER_ADMIN_CREDENTIALS.password
-      ) {
-        const masterUser: AuthUser = {
-          id: 'usr-master-daniel',
-          name: MASTER_ADMIN_CREDENTIALS.name,
-          username: MASTER_ADMIN_CREDENTIALS.username,
-          roleType: 'admin',
-          isMaster: true,
-          roleTitle: MASTER_ADMIN_CREDENTIALS.roleTitle,
-          avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=240&q=80',
-        };
-        onLogin(masterUser);
-        setIsLoading(false);
-        return;
+      const isMasterUser = cleanUser === MASTER_ADMIN_CREDENTIALS.username.toLowerCase();
+      if (isMasterUser) {
+        const isMasterPassValid = await verifyPassword(cleanPass, MASTER_ADMIN_CREDENTIALS.password);
+        if (isMasterPassValid) {
+          const masterUser: AuthUser = {
+            id: 'usr-master-daniel',
+            name: MASTER_ADMIN_CREDENTIALS.name,
+            username: MASTER_ADMIN_CREDENTIALS.username,
+            roleType: 'admin',
+            isMaster: true,
+            roleTitle: MASTER_ADMIN_CREDENTIALS.roleTitle,
+            avatarUrl:
+              'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=240&q=80',
+          };
+          onLogin(masterUser);
+          setIsLoading(false);
+          return;
+        }
       }
 
       // 2. Check Team Employees
@@ -55,7 +58,8 @@ export const LoginView: React.FC<LoginViewProps> = ({ employees, onLogin }) => {
       });
 
       if (matchedEmployee) {
-        if (matchedEmployee.password === cleanPass) {
+        const isEmployeePassValid = await verifyPassword(cleanPass, matchedEmployee.password);
+        if (isEmployeePassValid) {
           const authUser: AuthUser = {
             id: matchedEmployee.id,
             name: matchedEmployee.name,
@@ -77,8 +81,12 @@ export const LoginView: React.FC<LoginViewProps> = ({ employees, onLogin }) => {
 
       // 3. Fallback: No matching user found
       setErrorMsg('Usuário não encontrado. Verifique seu usuário de acesso.');
+    } catch (err) {
+      console.error('Erro na autenticação:', err);
+      setErrorMsg('Erro inesperado na verificação de acesso.');
+    } finally {
       setIsLoading(false);
-    }, 200);
+    }
   };
 
   return (

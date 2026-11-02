@@ -5,6 +5,7 @@ import {
   compressAndResizeImage,
   DEFAULT_AVATAR,
 } from '../utils/imageUtils';
+import { hashPassword } from '../utils/security';
 
 interface AddEmployeeModalProps {
   isOpen: boolean;
@@ -23,6 +24,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
   const [salary, setSalary] = useState('2800.00');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('123');
+  const [showPassword, setShowPassword] = useState(false);
   const [roleType, setRoleType] = useState<'admin' | 'padrao'>('padrao');
   const [avatarUrl, setAvatarUrl] = useState(PRESET_STAFF_AVATARS[0].url);
   const [showPresets, setShowPresets] = useState(false);
@@ -54,13 +56,15 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
 
     const generatedUsername =
       username.trim().toLowerCase() ||
       name.trim().toLowerCase().split(' ')[0].replace(/[^a-z0-9]/g, '');
+
+    const secureHash = await hashPassword(password.trim() || '123');
 
     const newEmp: Employee = {
       id: 'emp-' + Date.now(),
@@ -72,7 +76,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
       avatarUrl: avatarUrl || DEFAULT_AVATAR,
       status: 'Ativo',
       username: generatedUsername,
-      password: password.trim() || '123',
+      password: secureHash,
       roleType,
     };
 
@@ -252,13 +256,25 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
               </div>
               <div>
                 <label className="font-bold text-[#22191B] block mb-1 text-[11px]">Senha *</label>
-                <input
-                  type="text"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="123"
-                  className="w-full h-9 px-2.5 bg-white border border-[#DAC1C2]/50 rounded-lg text-[#22191B] text-xs focus:ring-1 focus:ring-[#98434F] outline-none font-mono"
-                />
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••"
+                    className="w-full h-9 pl-2.5 pr-8 bg-white border border-[#DAC1C2]/50 rounded-lg text-[#22191B] text-xs focus:ring-1 focus:ring-[#98434F] outline-none font-mono"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[#877273] hover:text-[#22191B] cursor-pointer"
+                    title={showPassword ? 'Ocultar' : 'Exibir'}
+                  >
+                    <span className="material-symbols-outlined text-sm">
+                      {showPassword ? 'visibility_off' : 'visibility'}
+                    </span>
+                  </button>
+                </div>
               </div>
             </div>
 

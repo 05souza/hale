@@ -40,9 +40,16 @@ export const Header: React.FC<HeaderProps> = ({
             />
           </div>
           <div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
               <span className="text-xl font-bold tracking-tight text-[#98434F] leading-none">
                 Hale Hana
+              </span>
+              <span
+                className="hidden sm:inline-flex items-center gap-1 text-[10px] text-[#006B5F] font-bold bg-[#E6FAF7] border border-[#006B5F]/30 px-2 py-0.5 rounded-full shadow-2xs"
+                title="Banco de dados em nuvem conectado e sincronizado em tempo real"
+              >
+                <span className="material-symbols-outlined text-[13px]">cloud_done</span>
+                <span>Nuvem Ativa</span>
               </span>
             </div>
           </div>

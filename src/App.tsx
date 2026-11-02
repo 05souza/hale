@@ -34,6 +34,26 @@ import { AddRecipeModal } from './components/AddRecipeModal';
 import { AddTransactionModal } from './components/AddTransactionModal';
 import { AddEmployeeModal, AddFixedCostModal } from './components/AddEmployeeModal';
 import { LoginView } from './components/LoginView';
+import {
+  subscribeEmployees,
+  saveEmployeeCloud,
+  deleteEmployeeCloud,
+  subscribeIngredients,
+  saveIngredientCloud,
+  deleteIngredientCloud,
+  subscribeRecipes,
+  saveRecipeCloud,
+  deleteRecipeCloud,
+  subscribeFixedCosts,
+  saveFixedCostCloud,
+  deleteFixedCostCloud,
+  subscribeBatchLogs,
+  saveBatchLogCloud,
+  deleteBatchLogCloud,
+  subscribeBills,
+  saveBillCloud,
+  deleteBillCloud,
+} from './services/firebase';
 
 export default function App() {
   // Navigation State
@@ -219,6 +239,61 @@ export default function App() {
     localStorage.setItem('halehana_batch_logs', JSON.stringify(batchLogs));
   }, [batchLogs]);
 
+  // ========================================================
+  // SINCRONIZAÇÃO EM NUVEM EM TEMPO REAL (FIREBASE FIRESTORE)
+  // Garante que qualquer cadastro/edição em celular, computador
+  // ou guia anônima seja sincronizado instantaneamente em todos os aparelhos!
+  // ========================================================
+  useEffect(() => {
+    const unsub = subscribeEmployees((remote) => {
+      setEmployees((prev) => {
+        // Envia para o Firestore qualquer colaborador que estava salvo apenas no celular/localmente
+        prev.forEach((localEmp) => {
+          if (!remote.some((re) => re.id === localEmp.id)) {
+            saveEmployeeCloud(localEmp);
+          }
+        });
+        return remote;
+      });
+    }, employees);
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    const unsub = subscribeIngredients((remote) => {
+      setIngredients(remote);
+    }, ingredients);
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    const unsub = subscribeRecipes((remote) => {
+      setRecipes(remote);
+    }, recipes);
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    const unsub = subscribeFixedCosts((remote) => {
+      setFixedCosts(remote);
+    }, fixedCosts);
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    const unsub = subscribeBatchLogs((remote) => {
+      setBatchLogs(remote);
+    }, batchLogs);
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    const unsub = subscribeBills((remote) => {
+      setBills(remote);
+    }, bills);
+    return () => unsub();
+  }, []);
+
   // Inventory Map for Fast Lookups
   const inventoryMap = useMemo(() => {
     const map: Record<string, Ingredient> = {};
@@ -255,26 +330,43 @@ export default function App() {
       return [saved, ...prev];
     });
 
+    // Cloud persistence across devices
+    saveIngredientCloud(saved);
+
     // Also update any matching ingredient in active recipes
     setRecipes((prev) =>
-      prev.map((rec) => ({
-        ...rec,
-        ingredients: rec.ingredients.map((rIng) =>
-          rIng.ingredientId === saved.id
-            ? { ...rIng, name: saved.name, costPerGram: saved.costPerGram }
-            : rIng
-        ),
-      }))
+      prev.map((rec) => {
+        const hasIng = rec.ingredients.some((rIng) => rIng.ingredientId === saved.id);
+        if (!hasIng) return rec;
+        const updatedRec = {
+          ...rec,
+          ingredients: rec.ingredients.map((rIng) =>
+            rIng.ingredientId === saved.id
+              ? { ...rIng, name: saved.name, costPerGram: saved.costPerGram }
+              : rIng
+          ),
+        };
+        saveRecipeCloud(updatedRec);
+        return updatedRec;
+      })
     );
   };
 
   const handleDeleteIngredient = (id: string) => {
     setIngredients((prev) => prev.filter((i) => i.id !== id));
+    deleteIngredientCloud(id);
+
     setRecipes((prev) =>
-      prev.map((rec) => ({
-        ...rec,
-        ingredients: rec.ingredients.filter((rIng) => rIng.ingredientId !== id),
-      }))
+      prev.map((rec) => {
+        const hasIng = rec.ingredients.some((rIng) => rIng.ingredientId === id);
+        if (!hasIng) return rec;
+        const updatedRec = {
+          ...rec,
+          ingredients: rec.ingredients.filter((rIng) => rIng.ingredientId !== id),
+        };
+        saveRecipeCloud(updatedRec);
+        return updatedRec;
+      })
     );
   };
 
@@ -302,6 +394,7 @@ export default function App() {
   // Handlers for recipes
   const handleUpdateRecipe = (updated: Recipe) => {
     setRecipes((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+    saveRecipeCloud(updated);
   };
 
   const handleDeleteRecipe = (recipeId: string) => {
@@ -312,10 +405,12 @@ export default function App() {
       }
       return filtered;
     });
+    deleteRecipeCloud(recipeId);
   };
 
   const handleSaveNewRecipe = (newRec: Recipe) => {
     setRecipes((prev) => [newRec, ...prev]);
+    saveRecipeCloud(newRec);
     setActiveRecipeId(newRec.id);
     setCurrentTab('batches');
   };
@@ -330,26 +425,31 @@ export default function App() {
       name: `${source.name} (Cópia)`,
     };
     setRecipes((prev) => [...prev, cloned]);
+    saveRecipeCloud(cloned);
     setActiveRecipeId(cloned.id);
   };
 
   // Handlers for batch logs
   const handleUpdateBatchLog = (logId: string, newRecipeName: string, newLotNumber?: string) => {
     setBatchLogs((prev) =>
-      prev.map((b) =>
-        b.id === logId
-          ? {
-              ...b,
-              recipeName: newRecipeName.trim(),
-              ...(newLotNumber ? { lotNumber: newLotNumber.trim() } : {}),
-            }
-          : b
-      )
+      prev.map((b) => {
+        if (b.id === logId) {
+          const updated = {
+            ...b,
+            recipeName: newRecipeName.trim(),
+            ...(newLotNumber ? { lotNumber: newLotNumber.trim() } : {}),
+          };
+          saveBatchLogCloud(updated);
+          return updated;
+        }
+        return b;
+      })
     );
   };
 
   const handleDeleteBatchLog = (logId: string) => {
     setBatchLogs((prev) => prev.filter((b) => b.id !== logId));
+    deleteBatchLogCloud(logId);
   };
 
   // Handler for producing a batch & deducting inventory
@@ -379,10 +479,12 @@ export default function App() {
           if (newStock <= ing.minStockThresholdGrams) {
             lowStockWarnings.push(`${ing.name} (restam ${(newStock / 1000).toFixed(2)}kg)`);
           }
-          return {
+          const updatedIng = {
             ...ing,
             stockGrams: newStock,
           };
+          saveIngredientCloud(updatedIng);
+          return updatedIng;
         })
       );
     }
@@ -416,19 +518,19 @@ export default function App() {
     };
 
     setBatchLogs((prev) => [newLog, ...prev]);
+    saveBatchLogCloud(newLog);
+
+    const updatedRecipe: Recipe = {
+      ...recipe,
+      isProduced: true,
+      lastProducedLot: generatedLot,
+      lastProducedAt: dateStr,
+    };
 
     setRecipes((prev) =>
-      prev.map((rec) =>
-        rec.id === recipe.id
-          ? {
-              ...rec,
-              isProduced: true,
-              lastProducedLot: generatedLot,
-              lastProducedAt: dateStr,
-            }
-          : rec
-      )
+      prev.map((rec) => (rec.id === recipe.id ? updatedRecipe : rec))
     );
+    saveRecipeCloud(updatedRecipe);
 
     const message = shouldDeduct
       ? `Batelada "${recipe.name}" (${(producedWeightGrams / 1000).toFixed(1)}kg) produzida! Baixa realizada no estoque para ${deductedCount} insumos.`
@@ -451,10 +553,12 @@ export default function App() {
       }
       return [savedBill, ...prev];
     });
+    saveBillCloud(savedBill);
   };
 
   const handleDeleteBill = (billId: string) => {
     setBills((prev) => prev.filter((b) => b.id !== billId));
+    deleteBillCloud(billId);
   };
 
   const handleSaveTransaction = handleSaveBill;
@@ -468,6 +572,9 @@ export default function App() {
       }
       return [...prev, emp];
     });
+
+    // Cloud persistence for employees
+    saveEmployeeCloud(emp);
 
     // If the saved employee is currently logged in, update session
     if (currentUser && currentUser.id === emp.id) {
@@ -486,6 +593,7 @@ export default function App() {
 
   const handleDeleteEmployee = (empId: string) => {
     setEmployees((prev) => prev.filter((e) => e.id !== empId));
+    deleteEmployeeCloud(empId);
     if (currentUser && currentUser.id === empId) {
       handleLogout();
     }
@@ -500,21 +608,25 @@ export default function App() {
       }
       return [...prev, cost];
     });
+    saveFixedCostCloud(cost);
   };
 
   const handleDeleteFixedCost = (costId: string) => {
     setFixedCosts((prev) => prev.filter((c) => c.id !== costId));
+    deleteFixedCostCloud(costId);
   };
 
   const handlePayBill = (billId: string) => {
     setBills((prev) =>
       prev.map((b) => {
         if (b.id === billId) {
-          return {
+          const updated = {
             ...b,
-            status: b.type === 'PAGAR' ? 'Pago' : 'Recebido',
+            status: (b.type === 'PAGAR' ? 'Pago' : 'Recebido') as 'Pago' | 'Recebido',
             dueDateFormatted: b.type === 'PAGAR' ? 'Pago Hoje' : 'Recebido Hoje',
           };
+          saveBillCloud(updated);
+          return updated;
         }
         return b;
       })

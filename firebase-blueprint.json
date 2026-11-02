@@ -1,0 +1,91 @@
+{
+  "entities": {
+    "Employee": {
+      "title": "Employee",
+      "description": "Colaborador da equipe da gelateria",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "role": { "type": "string" },
+        "baseSalary": { "type": "number" },
+        "chargesPercentage": { "type": "number" },
+        "benefitsTotal": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "inactive"] }
+      },
+      "required": ["id", "name", "role", "baseSalary"]
+    },
+    "Ingredient": {
+      "title": "Ingredient",
+      "description": "Insumo e materia-prima do estoque de gelato",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "stockGrams": { "type": "number" },
+        "costPerGram": { "type": "number" }
+      },
+      "required": ["id", "name", "stockGrams", "costPerGram"]
+    },
+    "Recipe": {
+      "title": "Recipe",
+      "description": "Ficha tecnica e sabor do catalogo",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "targetPortionPrice": { "type": "number" }
+      },
+      "required": ["id", "name"]
+    },
+    "FixedCost": {
+      "title": "FixedCost",
+      "description": "Custo fixo mensal de operacao",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "monthlyAmount": { "type": "number" }
+      },
+      "required": ["id", "name", "monthlyAmount"]
+    },
+    "BatchLog": {
+      "title": "BatchLog",
+      "description": "Registro de batelada produzida",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "recipeId": { "type": "string" },
+        "recipeName": { "type": "string" },
+        "lotNumber": { "type": "string" },
+        "date": { "type": "string" }
+      },
+      "required": ["id", "recipeId", "lotNumber", "date"]
+    }
+  },
+  "firestore": {
+    "/employees/{employeeId}": {
+      "schema": { "$ref": "#/entities/Employee" },
+      "description": "Colaboradores da equipe"
+    },
+    "/ingredients/{ingredientId}": {
+      "schema": { "$ref": "#/entities/Ingredient" },
+      "description": "Insumos em estoque"
+    },
+    "/recipes/{recipeId}": {
+      "schema": { "$ref": "#/entities/Recipe" },
+      "description": "Receitas e sabores"
+    },
+    "/fixedCosts/{fixedCostId}": {
+      "schema": { "$ref": "#/entities/FixedCost" },
+      "description": "Custos fixos operacionais"
+    },
+    "/batchLogs/{batchLogId}": {
+      "schema": { "$ref": "#/entities/BatchLog" },
+      "description": "Historico de bateladas pasteurizadas e batidas"
+    }
+  }
+}
