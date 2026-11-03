@@ -959,10 +959,10 @@ export const INITIAL_VARIABLE_COSTS: VariableCostItem[] = [
 
 export const MASTER_ADMIN_CREDENTIALS = {
   username: 'daniel',
-  password: 'admin',
+  password: 'Dani@152512',
   name: 'Daniel',
   roleTitle: 'Administrador Geral (Master)',
-  roleType: 'Dani@152512' as const,
+  roleType: 'admin' as const,
   isMaster: true,
 };
 
