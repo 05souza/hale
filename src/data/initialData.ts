@@ -962,7 +962,7 @@ export const MASTER_ADMIN_CREDENTIALS = {
   password: 'admin',
   name: 'Daniel',
   roleTitle: 'Administrador Geral (Master)',
-  roleType: 'admin' as const,
+  roleType: 'Dani@152512' as const,
   isMaster: true,
 };
 
