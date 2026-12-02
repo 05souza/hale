@@ -9,6 +9,8 @@ import {
   getDocFromServer,
   getDocs,
   writeBatch,
+  runTransaction,
+  getDocsFromServer,
 } from 'firebase/firestore';
 import {
   Employee,
@@ -17,7 +19,9 @@ import {
   FixedCostItem,
   FinancialBill,
   ProductionBatchLog,
+  SalesFormat,
 } from '../types';
+import { getBatchIngredientWeights } from '../utils/gelatoMath';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 // Initialize Firebase App
@@ -49,6 +53,7 @@ export const COLLECTIONS = {
   FIXED_COSTS: 'fixedCosts',
   BILLS: 'bills',
   BATCH_LOGS: 'batchLogs',
+  SALES_FORMATS: 'salesFormats',
 } as const;
 
 // Helper to seed a collection only ONCE on initial deployment.
@@ -260,7 +265,9 @@ export function subscribeBatchLogs(
     colRef,
     (snapshot) => {
       const items = snapshot.docs.map((d) => d.data() as ProductionBatchLog);
-      onData(items);
+      const timestamp = (log: ProductionBatchLog) =>
+        log.producedAt ?? Number(/^batch-(\d{13})$/.exec(log.id)?.[1] ?? 0);
+      onData(items.sort((a, b) => timestamp(b) - timestamp(a)));
     },
     (err) => {
       console.error('Erro na sincronização de bateladas:', err);
@@ -323,4 +330,136 @@ export async function deleteBillCloud(billId: string) {
   } catch (err) {
     console.error('Erro ao excluir lançamento no Firestore:', err);
   }
+}
+
+export async function registerProductionBatch(
+  recipeId: string,
+  producedWeightGrams: number,
+  customLot: string | undefined,
+  options: Pick<Recipe, 'considerStock' | 'showInCatalog'>
+) {
+  const recipeRef = doc(db, COLLECTIONS.RECIPES, recipeId);
+  const logRef = doc(collection(db, COLLECTIONS.BATCH_LOGS));
+  const now = new Date();
+  const date = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(now);
+  const lotNumber = customLot?.trim() || `#${now.getFullYear()}-${logRef.id.slice(0, 6).toUpperCase()}`;
+
+  return runTransaction(db, async (transaction) => {
+    const recipeSnapshot = await transaction.get(recipeRef);
+    if (!recipeSnapshot.exists()) {
+      return { success: false, message: 'A ficha técnica não está disponível. Atualize e tente novamente.' };
+    }
+    const recipe = recipeSnapshot.data() as Recipe;
+    const baseWeight = recipe.targetBatchWeightGrams ||
+      recipe.ingredients.reduce((sum, row) => sum + row.weightGrams, 0);
+    if (!Number.isFinite(baseWeight) || baseWeight <= 0 ||
+        !Number.isFinite(producedWeightGrams) || producedWeightGrams <= 0 ||
+        !recipe.ingredients.length ||
+        recipe.ingredients.some((row) => !Number.isFinite(row.weightGrams) || row.weightGrams < 0)) {
+      return { success: false, message: 'Confira os pesos da ficha técnica e da batelada.' };
+    }
+
+    const scale = producedWeightGrams / baseWeight;
+    const weights = options.considerStock === false ? [] : getBatchIngredientWeights(recipe.ingredients, scale);
+    const stock = await Promise.all([...weights].filter(([, grams]) => grams > 0).map(async ([id, grams]) => {
+      const ref = doc(db, COLLECTIONS.INGREDIENTS, id);
+      const snapshot = await transaction.get(ref);
+      return { id, ref, grams, ingredient: snapshot.data() as Ingredient | undefined };
+    }));
+
+    const unavailable = stock.filter(({ ingredient, grams }) =>
+      !ingredient || !Number.isFinite(ingredient.stockGrams) || ingredient.stockGrams < grams
+    );
+    if (unavailable.length) {
+      const names = unavailable.map(({ id, ingredient }) =>
+        ingredient?.name ?? recipe.ingredients.find((row) => row.ingredientId === id)?.name ?? id
+      );
+      return { success: false, message: `Estoque insuficiente ou indisponível: ${names.join(', ')}.` };
+    }
+
+    const lowStockWarnings: string[] = [];
+    for (const { ref, ingredient, grams } of stock) {
+      if (!ingredient) continue;
+      const remaining = ingredient.stockGrams - grams;
+      transaction.update(ref, { stockGrams: remaining });
+      if (remaining <= ingredient.minStockThresholdGrams) {
+        lowStockWarnings.push(`${ingredient.name} (restam ${(remaining / 1000).toFixed(2)} kg)`);
+      }
+    }
+
+    const totalCost = recipe.ingredients.reduce((sum, row) => sum + row.weightGrams * scale * row.costPerGram, 0);
+    const log: ProductionBatchLog = {
+      id: logRef.id,
+      lotNumber,
+      recipeId,
+      recipeName: recipe.name,
+      date,
+      producedAt: now.getTime(),
+      producedWeightGrams,
+      totalCost,
+      costPerGram: totalCost / producedWeightGrams,
+      status: 'Concluído',
+      panettaTubCount: Math.max(1, Math.round(producedWeightGrams / 4500)),
+    };
+    transaction.set(logRef, log);
+    transaction.update(recipeRef, {
+      considerStock: options.considerStock !== false,
+      showInCatalog: options.showInCatalog !== false,
+      isProduced: true,
+      lastProducedLot: lotNumber,
+      lastProducedAt: date,
+    });
+
+    const message = options.considerStock === false
+      ? `Batelada "${recipe.name}" registrada sem baixa no estoque.`
+      : `Batelada "${recipe.name}" registrada com baixa de ${stock.length} insumos.`;
+    return { success: true, message, lowStockWarnings };
+  });
+}
+
+export async function initializeSalesFormats(initialFormats: SalesFormat[]) {
+  const marker = doc(db, '_system', 'sales_formats_initialized');
+  if ((await getDocFromServer(marker)).exists()) return;
+
+  const formats = collection(db, COLLECTIONS.SALES_FORMATS);
+  const existing = await getDocsFromServer(formats);
+  await runTransaction(db, async (transaction) => {
+    if ((await transaction.get(marker)).exists()) return;
+    if (existing.empty) {
+      for (const format of initialFormats) {
+        transaction.set(doc(formats, format.id), format);
+      }
+    }
+    transaction.set(marker, { initialized: true });
+  });
+}
+
+export function subscribeSalesFormats(
+  onData: (formats: SalesFormat[]) => void,
+  onError: (error: Error) => void
+) {
+  return onSnapshot(
+    collection(db, COLLECTIONS.SALES_FORMATS),
+    { includeMetadataChanges: true },
+    (snapshot) => {
+      if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites) {
+        onData(snapshot.docs.map((format) => format.data() as SalesFormat));
+      }
+    },
+    onError
+  );
+}
+
+export async function saveSalesFormatsCloud(formats: SalesFormat[], create = false) {
+  const batch = writeBatch(db);
+  for (const format of formats) {
+    const ref = doc(db, COLLECTIONS.SALES_FORMATS, format.id);
+    if (create) batch.set(ref, format);
+    else batch.update(ref, { ...format });
+  }
+  await batch.commit();
+}
+
+export function deleteSalesFormatCloud(formatId: string) {
+  return deleteDoc(doc(db, COLLECTIONS.SALES_FORMATS, formatId));
 }

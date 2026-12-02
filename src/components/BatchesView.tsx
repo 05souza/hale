@@ -4,7 +4,7 @@ import {
   calculateGelatoBalance,
   createRecipeVersionSnapshot,
   formatBRL,
-  formatGrams,
+  formatGrams, getBatchIngredientWeights,
   formatPercent,
   scaleIngredients,
   exportToCSV,
@@ -29,7 +29,7 @@ interface BatchesViewProps {
     recipe: Recipe,
     producedWeightGrams: number,
     customLot?: string
-  ) => { success: boolean; deductedCount: number; message: string; lowStockWarnings: string[] };
+  ) => Promise<{ success: boolean; message: string; lowStockWarnings?: string[] }>;
   onSaveAsNewRecipe?: (recipe: Recipe) => void;
   onRestoreInitialRecipes?: () => void;
   onUpdateBatchLog?: (logId: string, newRecipeName: string, newLotNumber?: string) => void;
@@ -108,7 +108,7 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
   const [isEditingFormulation, setIsEditingFormulation] = useState<boolean>(false);
 
   // Histórico de IDs de receitas produzidas
-  const [producedRecipeIds, setProducedRecipeIds] = useState<Set<string>>(() => {
+  const [producedRecipeIds] = useState<Set<string>>(() => {
     const saved = localStorage.getItem('halehana_produced_recipe_ids');
     if (saved) {
       try {
@@ -166,6 +166,8 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
   const [inlineWeightInput, setInlineWeightInput] = useState<string>('200');
 
   // Modal de Produção da Batelada & Baixa no Estoque
+  const [isProducing, setIsProducing] = useState(false);
+  const [productionError, setProductionError] = useState('');
   const [isProduceModalOpen, setIsProduceModalOpen] = useState(false);
   const [produceWeightInput, setProduceWeightInput] = useState<string>('4500');
   const [produceLotInput, setProduceLotInput] = useState<string>('');
@@ -542,55 +544,43 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
     );
     setProduceWeightInput(String(defaultWeight));
     const now = new Date();
-    const autoLot = `#${now.getFullYear()}-${Math.floor(100 + Math.random() * 900)}`;
+    const autoLot = `#${now.getFullYear()}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
     setProduceLotInput(autoLot);
     setProduceConsiderStock(currentRecipe.considerStock !== false);
     setProduceShowInCatalog(currentRecipe.showInCatalog !== false);
+    setProductionError('');
     setIsProduceModalOpen(true);
   };
 
-  const handleConfirmProduce = () => {
-    const weight = parseFloat(produceWeightInput) || currentRecipe.targetBatchWeightGrams || 4500;
-    const now = new Date();
-    const dateStr = `Hoje, ${now.getHours().toString().padStart(2, '0')}:${now
-      .getMinutes()
-      .toString()
-      .padStart(2, '0')}`;
-    const lotUsed = produceLotInput || `#${now.getFullYear()}-${Math.floor(100 + Math.random() * 900)}`;
-
-    const updatedRecipe: Recipe = {
-      ...currentRecipe,
-      considerStock: produceConsiderStock,
-      showInCatalog: produceShowInCatalog,
-      isProduced: true,
-      lastProducedLot: lotUsed,
-      lastProducedAt: dateStr,
-    };
-    onUpdateRecipe(updatedRecipe);
-
-    setProducedRecipeIds((prev) => {
-      const next = new Set(prev);
-      next.add(currentRecipe.id);
-      localStorage.setItem('halehana_produced_recipe_ids', JSON.stringify([...next]));
-      return next;
-    });
-
-    // Ao produzir, oculta a grade de formulação e exibe o resumo da batelada pronta
-    setIsEditingFormulation(false);
-
-    if (onProduceBatch) {
-      const res = onProduceBatch(updatedRecipe, weight, lotUsed);
-      let msg = res.message;
-      if (res.lowStockWarnings && res.lowStockWarnings.length > 0) {
-        msg += ` ⚠️ Atenção estoque crítico: ${res.lowStockWarnings.slice(0, 2).join(', ')}`;
-      }
-      setSaveToast(msg);
-      setTimeout(() => setSaveToast(null), 5500);
-    } else {
-      setSaveToast(`Batelada "${currentRecipe.name}" produzida com sucesso!`);
-      setTimeout(() => setSaveToast(null), 3500);
+  const handleConfirmProduce = async () => {
+    if (!onProduceBatch || isProducing) return;
+    const weight = Number(produceWeightInput);
+    if (!Number.isFinite(weight) || weight <= 0) {
+      setProductionError('Informe um peso maior que zero para a batelada.');
+      return;
     }
-    setIsProduceModalOpen(false);
+
+    setIsProducing(true);
+    setProductionError('');
+    try {
+      const result = await onProduceBatch({
+        ...currentRecipe,
+        considerStock: produceConsiderStock,
+        showInCatalog: produceShowInCatalog,
+      }, weight, produceLotInput);
+      if (!result.success) {
+        setProductionError(result.message);
+        return;
+      }
+
+      setIsEditingFormulation(false);
+      const warnings = result.lowStockWarnings?.slice(0, 2).join(', ');
+      setSaveToast(warnings ? `${result.message} Estoque crítico: ${warnings}` : result.message);
+      setTimeout(() => setSaveToast(null), 5500);
+      setIsProduceModalOpen(false);
+    } finally {
+      setIsProducing(false);
+    }
   };
 
   // Export Excel / CSV
@@ -2853,7 +2843,7 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
 
       {/* Modal de Produção da Batelada & Baixa no Estoque (Critério do Usuário) */}
       {isProduceModalOpen && (() => {
-        const produceWeightNum = parseFloat(produceWeightInput) || currentRecipe.targetBatchWeightGrams || 4500;
+        const produceWeightNum = Math.max(0, Number(produceWeightInput) || 0);
         const produceBaseWeight =
           currentRecipe.targetBatchWeightGrams ||
           currentRecipe.ingredients.reduce((a, b) => a + b.weightGrams, 0) ||
@@ -2864,14 +2854,10 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
           0
         );
 
-        let hasInsufficientStock = false;
-        currentRecipe.ingredients.forEach((row) => {
-          const consumed = Math.round(row.weightGrams * produceScale);
-          const currentStock = inventoryMap[row.ingredientId]?.stockGrams ?? 0;
-          if (currentStock < consumed) {
-            hasInsufficientStock = true;
-          }
-        });
+        const requiredWeights = getBatchIngredientWeights(currentRecipe.ingredients, produceScale);
+        const hasInsufficientStock = [...requiredWeights].some(([id, grams]) =>
+          (inventoryMap[id]?.stockGrams ?? 0) < grams
+        );
 
         return (
           <div className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-xs animate-in fade-in">
@@ -2893,7 +2879,7 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => setIsProduceModalOpen(false)}
+                  onClick={() => { if (!isProducing) setIsProduceModalOpen(false); }}
                   className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[#DAC1C2]/30 text-[#544244] cursor-pointer"
                 >
                   <span className="material-symbols-outlined text-lg">close</span>
@@ -3037,7 +3023,7 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
                     <div className="p-2.5 bg-[#FFF0F2] border border-[#BA1A1A]/30 rounded-xl flex items-center gap-2 text-xs text-[#BA1A1A] font-semibold">
                       <span className="material-symbols-outlined text-base">warning</span>
                       <span>
-                        Atenção: Um ou mais insumos não possuem estoque suficiente para cobrir esta batelada. O saldo será ajustado a zero.
+                        Estoque insuficiente para esta batelada. Reponha os insumos ou ajuste o peso.
                       </span>
                     </div>
                   )}
@@ -3054,9 +3040,9 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#DAC1C2]/20">
-                          {currentRecipe.ingredients.map((row) => {
-                            const consumed = Math.round(row.weightGrams * produceScale);
-                            const ing = inventoryMap[row.ingredientId];
+                          {[...requiredWeights].map(([ingredientId, consumed]) => {
+                            const ing = inventoryMap[ingredientId];
+                            const name = ing?.name ?? currentRecipe.ingredients.find((row) => row.ingredientId === ingredientId)?.name;
                             const currentStock = ing?.stockGrams ?? 0;
                             const remaining = currentStock - consumed;
                             const isShort = remaining < 0;
@@ -3064,13 +3050,13 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
 
                             return (
                               <tr
-                                key={row.ingredientId}
+                                key={ingredientId}
                                 className={`hover:bg-[#FFF8F8] transition-colors ${
                                   isShort ? 'bg-red-50/60' : isLow ? 'bg-amber-50/40' : ''
                                 }`}
                               >
                                 <td className="py-2 px-3">
-                                  <p className="font-bold text-[#22191B]">{row.name}</p>
+                                  <p className="font-bold text-[#22191B]">{name}</p>
                                   <p className="text-[10px] text-[#877273]">
                                     {ing?.packageType || 'Almoxarifado'}
                                   </p>
@@ -3110,11 +3096,14 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
                 </div>
               </div>
 
+              {productionError && (
+                <p role="alert" className="px-4 py-2 text-sm text-red-700">{productionError}</p>
+              )}
               {/* Modal Footer */}
               <div className="p-3 sm:p-4 bg-[#FFF8F8] border-t border-[#DAC1C2]/30 flex items-center justify-between gap-2">
                 <button
                   type="button"
-                  onClick={() => setIsProduceModalOpen(false)}
+                  onClick={() => { if (!isProducing) setIsProduceModalOpen(false); }}
                   className="px-4 py-2 rounded-xl border border-[#DAC1C2]/60 text-[#544244] hover:bg-white text-xs font-bold transition-colors cursor-pointer"
                 >
                   Cancelar
@@ -3123,10 +3112,11 @@ export const BatchesView: React.FC<BatchesViewProps> = ({
                 <button
                   type="button"
                   onClick={handleConfirmProduce}
+                  disabled={isProducing}
                   className="px-5 py-2.5 rounded-xl bg-[#006B5F] hover:bg-[#00544a] text-white text-xs font-bold shadow-md flex items-center gap-2 active:scale-95 transition-all cursor-pointer"
                 >
                   <span className="material-symbols-outlined text-base">check_circle</span>
-                  <span>Confirmar Produção & Baixar Estoque</span>
+                  <span>{isProducing ? 'Registrando…' : 'Confirmar produção'}</span>
                 </button>
               </div>
             </div>

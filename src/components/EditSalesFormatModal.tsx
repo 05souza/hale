@@ -8,6 +8,8 @@ interface EditSalesFormatModalProps {
   formatToEdit: SalesFormat | null; // null means creating a new format
   onSave: (format: SalesFormat) => void;
   onDelete?: (id: string) => void;
+  actionsDisabled?: boolean;
+  error?: string;
   currentGelatoCostPerGram?: number;
 }
 
@@ -26,6 +28,8 @@ export const EditSalesFormatModal: React.FC<EditSalesFormatModalProps> = ({
   formatToEdit,
   onSave,
   onDelete,
+  actionsDisabled = false,
+  error,
   currentGelatoCostPerGram = 0.0138,
 }) => {
   const [name, setName] = useState('');
@@ -74,10 +78,11 @@ export const EditSalesFormatModal: React.FC<EditSalesFormatModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (actionsDisabled) return;
     if (!name.trim()) return;
 
     const saved: SalesFormat = {
-      id: formatToEdit ? formatToEdit.id : 'format-' + Date.now(),
+      id: formatToEdit ? formatToEdit.id : 'format-' + crypto.randomUUID(),
       name: name.trim(),
       description: description.trim() || 'Formato de venda configurado',
       portionGrams: portionNum,
@@ -320,6 +325,8 @@ export const EditSalesFormatModal: React.FC<EditSalesFormatModalProps> = ({
             </div>
           </div>
 
+          {error && <p role="alert" className="pt-2 text-sm text-red-700">{error}</p>}
+
           {/* Rodapé e Ações */}
           <div className="pt-3 border-t border-[#DAC1C2]/30 flex items-center justify-between">
             {formatToEdit && onDelete ? (
@@ -328,10 +335,8 @@ export const EditSalesFormatModal: React.FC<EditSalesFormatModalProps> = ({
                   <span className="text-xs text-[#BA1A1A] font-bold px-1">Excluir?</span>
                   <button
                     type="button"
-                    onClick={() => {
-                      onDelete(formatToEdit.id);
-                      onClose();
-                    }}
+                    disabled={actionsDisabled}
+                    onClick={() => onDelete(formatToEdit.id)}
                     className="px-2.5 py-1 rounded-full bg-[#BA1A1A] text-white text-xs font-bold hover:bg-[#93000A] active:scale-95"
                   >
                     Sim
@@ -368,6 +373,7 @@ export const EditSalesFormatModal: React.FC<EditSalesFormatModalProps> = ({
               </button>
               <button
                 type="submit"
+                disabled={actionsDisabled}
                 className="px-5 py-2 rounded-full bg-[#98434F] text-white hover:brightness-110 text-xs font-bold shadow-xs active:scale-95 transition-all flex items-center gap-1"
               >
                 <span className="material-symbols-outlined text-sm">save</span>

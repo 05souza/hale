@@ -53,6 +53,11 @@ import {
   subscribeBills,
   saveBillCloud,
   deleteBillCloud,
+  registerProductionBatch,
+  initializeSalesFormats,
+  subscribeSalesFormats,
+  saveSalesFormatsCloud,
+  deleteSalesFormatCloud,
 } from './services/firebase';
 
 export default function App() {
@@ -124,6 +129,10 @@ export default function App() {
     return saved ? JSON.parse(saved) : INITIAL_SALES_FORMATS;
   });
 
+  const [initialFormats] = useState(formats);
+  const [formatsReady, setFormatsReady] = useState(false);
+  const [formatsSyncError, setFormatsSyncError] = useState('');
+  const [formatsSyncAttempt, setFormatsSyncAttempt] = useState(0);
   const [fixedCosts, setFixedCosts] = useState<FixedCostItem[]>(() => {
     const saved = localStorage.getItem('halehana_fixed_costs');
     return saved ? JSON.parse(saved) : INITIAL_FIXED_COSTS;
@@ -286,6 +295,33 @@ export default function App() {
     return () => unsub();
   }, []);
 
+  const formatsUserId = currentUser?.id;
+  useEffect(() => {
+    if (!formatsUserId) return;
+    setFormatsReady(false);
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
+    const reportError = () => {
+      if (!active) return;
+      setFormatsReady(false);
+      setFormatsSyncError('Não foi possível sincronizar os formatos de venda.');
+    };
+
+    initializeSalesFormats(initialFormats).then(() => {
+      if (!active) return;
+      unsubscribe = subscribeSalesFormats((remote) => {
+        setFormats(remote);
+        setFormatsReady(true);
+        setFormatsSyncError('');
+      }, reportError);
+    }).catch(reportError);
+
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, [initialFormats, formatsSyncAttempt, formatsUserId]);
+
   // Inventory Map for Fast Lookups
   const inventoryMap = useMemo(() => {
     const map: Record<string, Ingredient> = {};
@@ -445,95 +481,17 @@ export default function App() {
   };
 
   // Handler for producing a batch & deducting inventory
-  const handleProduceBatch = (
+  const handleProduceBatch = async (
     recipe: Recipe,
     producedWeightGrams: number,
     customLot?: string
-  ): { success: boolean; deductedCount: number; message: string; lowStockWarnings: string[] } => {
-    const baseWeight =
-      recipe.targetBatchWeightGrams ||
-      recipe.ingredients.reduce((acc, r) => acc + r.weightGrams, 0) ||
-      1;
-    const scale = producedWeightGrams / baseWeight;
-    const shouldDeduct = recipe.considerStock !== false;
-
-    let deductedCount = 0;
-    const lowStockWarnings: string[] = [];
-
-    if (shouldDeduct) {
-      setIngredients((prev) =>
-        prev.map((ing) => {
-          const row = recipe.ingredients.find((r) => r.ingredientId === ing.id);
-          if (!row) return ing;
-          const consumed = Math.round(row.weightGrams * scale);
-          deductedCount++;
-          const newStock = Math.max(0, ing.stockGrams - consumed);
-          if (newStock <= ing.minStockThresholdGrams) {
-            lowStockWarnings.push(`${ing.name} (restam ${(newStock / 1000).toFixed(2)}kg)`);
-          }
-          const updatedIng = {
-            ...ing,
-            stockGrams: newStock,
-          };
-          saveIngredientCloud(updatedIng);
-          return updatedIng;
-        })
-      );
+  ) => {
+    try {
+      return await registerProductionBatch(recipe.id, producedWeightGrams, customLot, recipe);
+    } catch (error) {
+      console.error('Erro ao registrar batelada:', error);
+      return { success: false, message: 'Não foi possível registrar a batelada. Verifique a conexão e tente novamente.' };
     }
-
-    const totalCost = recipe.ingredients.reduce(
-      (sum, r) => sum + r.weightGrams * scale * r.costPerGram,
-      0
-    );
-    const costPerGram = producedWeightGrams > 0 ? totalCost / producedWeightGrams : 0.01;
-    const panettaTubCount = Math.max(1, Math.round(producedWeightGrams / 4500));
-
-    const now = new Date();
-    const dateStr = `Hoje, ${now.getHours().toString().padStart(2, '0')}:${now
-      .getMinutes()
-      .toString()
-      .padStart(2, '0')}`;
-    const generatedLot =
-      customLot?.trim() || `#${now.getFullYear()}-${Math.floor(100 + Math.random() * 900)}`;
-
-    const newLog: ProductionBatchLog = {
-      id: 'batch-' + Date.now(),
-      lotNumber: generatedLot,
-      recipeId: recipe.id,
-      recipeName: recipe.name,
-      date: dateStr,
-      producedWeightGrams,
-      totalCost,
-      costPerGram,
-      status: 'Concluído',
-      panettaTubCount,
-    };
-
-    setBatchLogs((prev) => [newLog, ...prev]);
-    saveBatchLogCloud(newLog);
-
-    const updatedRecipe: Recipe = {
-      ...recipe,
-      isProduced: true,
-      lastProducedLot: generatedLot,
-      lastProducedAt: dateStr,
-    };
-
-    setRecipes((prev) =>
-      prev.map((rec) => (rec.id === recipe.id ? updatedRecipe : rec))
-    );
-    saveRecipeCloud(updatedRecipe);
-
-    const message = shouldDeduct
-      ? `Batelada "${recipe.name}" (${(producedWeightGrams / 1000).toFixed(1)}kg) produzida! Baixa realizada no estoque para ${deductedCount} insumos.`
-      : `Batelada intermediária "${recipe.name}" (${(producedWeightGrams / 1000).toFixed(1)}kg) registrada (sem baixa no estoque, conforme configuração da ficha).`;
-
-    return {
-      success: true,
-      deductedCount,
-      message,
-      lowStockWarnings,
-    };
   };
 
   // Handlers for finance & bills
@@ -652,41 +610,6 @@ export default function App() {
     setIsAddIngredientOpen(true);
   };
 
-  // Formats handlers
-  const handleSaveFormat = (savedFormat: SalesFormat) => {
-    setFormats((prev) => {
-      const exists = prev.some((f) => f.id === savedFormat.id);
-      if (exists) {
-        return prev.map((f) => (f.id === savedFormat.id ? savedFormat : f));
-      }
-      return [...prev, savedFormat];
-    });
-  };
-
-  const handleDeleteFormat = (formatId: string) => {
-    setFormats((prev) => prev.filter((f) => f.id !== formatId));
-  };
-
-  // Add new format simulator
-  const handleSimulateNewFormat = () => {
-    const newFormat: SalesFormat = {
-      id: 'format-' + Date.now(),
-      name: 'Cascão Recheado Especial',
-      description: 'Cone artesanal duplo com borda de brigadeiro de pistache',
-      portionGrams: 160,
-      gelatoCost: 2.21,
-      packagingCost: 1.5,
-      packagingName: 'Cascão + Borda',
-      totalCost: 3.71,
-      suggestedPrice: 22.0,
-      currentPrice: 22.0,
-      marginPercentage: 83.1,
-      grossProfit: 18.29,
-      icon: 'cake',
-    };
-    setFormats((prev) => [...prev, newFormat]);
-  };
-
   // Enforce Login Gate
   if (!currentUser) {
     return <LoginView employees={employees} onLogin={handleLogin} />;
@@ -731,7 +654,6 @@ export default function App() {
               batchLogs={batchLogs}
               onUpdateBatchLog={handleUpdateBatchLog}
               onDeleteBatchLog={handleDeleteBatchLog}
-              onProduceBatch={handleProduceBatch}
             />
           )}
 
@@ -800,9 +722,11 @@ export default function App() {
               onOpenAddFixedCost={() => setIsAddFixedCostOpen(true)}
               onPayBill={handlePayBill}
               onWhatsAppCharge={handleWhatsAppCharge}
-              onSimulateNewFormat={handleSimulateNewFormat}
-              onSaveFormat={handleSaveFormat}
-              onDeleteFormat={handleDeleteFormat}
+              formatsReady={formatsReady}
+              formatsSyncError={formatsSyncError}
+              onRetryFormatsSync={() => setFormatsSyncAttempt((attempt) => attempt + 1)}
+              onSaveFormats={saveSalesFormatsCloud}
+              onDeleteFormat={deleteSalesFormatCloud}
               onSaveEmployee={handleSaveEmployee}
               onDeleteEmployee={handleDeleteEmployee}
               onSaveFixedCost={handleSaveFixedCost}

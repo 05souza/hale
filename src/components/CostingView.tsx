@@ -31,9 +31,11 @@ interface CostingViewProps {
   onOpenAddFixedCost: () => void;
   onPayBill: (billId: string) => void;
   onWhatsAppCharge: (bill: FinancialBill) => void;
-  onSimulateNewFormat?: () => void;
-  onSaveFormat?: (format: SalesFormat) => void;
-  onDeleteFormat?: (formatId: string) => void;
+  formatsReady: boolean;
+  formatsSyncError: string;
+  onRetryFormatsSync: () => void;
+  onSaveFormats: (formats: SalesFormat[], create?: boolean) => Promise<void>;
+  onDeleteFormat: (formatId: string) => Promise<void>;
   onSaveEmployee?: (employee: Employee) => void;
   onDeleteEmployee?: (employeeId: string) => void;
   onSaveFixedCost?: (cost: FixedCostItem) => void;
@@ -57,8 +59,10 @@ export const CostingView: React.FC<CostingViewProps> = ({
   onOpenAddFixedCost,
   onPayBill,
   onWhatsAppCharge,
-  onSimulateNewFormat,
-  onSaveFormat,
+  formatsReady,
+  formatsSyncError,
+  onRetryFormatsSync,
+  onSaveFormats,
   onDeleteFormat,
   onSaveEmployee,
   onDeleteEmployee,
@@ -132,6 +136,8 @@ export const CostingView: React.FC<CostingViewProps> = ({
   const [sliderDairy, setSliderDairy] = useState<number>(activeScenario.dairyHikePercent);
   const [sliderNuts, setSliderNuts] = useState<number>(activeScenario.nutPasteHikePercent);
   const [sliderCream, setSliderCream] = useState<number>(12);
+  const [formatsPending, setFormatsPending] = useState(false);
+  const [formatActionError, setFormatActionError] = useState('');
   const [simToast, setSimToast] = useState<string | null>(null);
 
   // ==============================================================
@@ -309,30 +315,55 @@ export const CostingView: React.FC<CostingViewProps> = ({
     return Math.round(costPerGramDelta * 1250000); // 1.250 kg in grams
   }, [simulatedCostPerGram, originalCostPerGram]);
 
-  // Apply suggested prices to catalog
-  const handleApplySuggestedPrices = () => {
-    if (!onSaveFormat) return;
+  const updateFormats = async (action: () => Promise<void>) => {
+    if (!formatsReady || formatsPending) return false;
+    setFormatsPending(true);
+    setFormatActionError('');
+    try {
+      await action();
+      return true;
+    } catch (error) {
+      console.error('Erro ao atualizar formatos de venda:', error);
+      setFormatActionError('Não foi possível atualizar os formatos de venda. Tente novamente.');
+      return false;
+    } finally {
+      setFormatsPending(false);
+    }
+  };
 
-    simulatedFormatsImpact.forEach((item) => {
-      const updatedFormat: SalesFormat = {
-        ...item.format,
-        currentPrice: item.suggestedPrice,
-        suggestedPrice: item.suggestedPrice,
-        totalCost: item.costAfter,
-        marginPercentage: item.marginBefore,
-        grossProfit: Number((item.suggestedPrice - item.costAfter).toFixed(2)),
-      };
-      onSaveFormat(updatedFormat);
-    });
+  const handleApplySuggestedPrices = async () => {
+    const updatedFormats = simulatedFormatsImpact.map((item): SalesFormat => ({
+      ...item.format,
+      currentPrice: item.suggestedPrice,
+      suggestedPrice: item.suggestedPrice,
+      totalCost: item.costAfter,
+      marginPercentage: item.marginBefore,
+      grossProfit: Number((item.suggestedPrice - item.costAfter).toFixed(2)),
+    }));
 
-    setSimToast(
-      `Preços sugeridos atualizados com sucesso para todos os ${formats.length} formatos do catálogo!`
-    );
-    setTimeout(() => setSimToast(null), 4000);
+    if (await updateFormats(() => onSaveFormats(updatedFormats))) {
+      setSimToast(`Preços atualizados para ${updatedFormats.length} formatos do catálogo.`);
+      setTimeout(() => setSimToast(null), 4000);
+    }
+  };
+
+  const closeFormatEditor = () => {
+    setIsEditFormatOpen(false);
+    setEditingFormat(null);
+    setFormatActionError('');
   };
 
   return (
     <div className="space-y-5 w-full pb-24">
+      {formatsSyncError && (
+        <p role="alert" className="text-sm text-red-700">
+          {formatsSyncError}{' '}
+          <button type="button" className="underline" onClick={onRetryFormatsSync}>Tentar novamente</button>
+        </p>
+      )}
+      {!isEditFormatOpen && formatActionError && (
+        <p role="alert" className="text-sm text-red-700">{formatActionError}</p>
+      )}
       {/* Sub-Tabs Navigation Strip */}
       <div className="bg-[#FFF0F2] p-1.5 rounded-2xl flex items-center gap-1 overflow-x-auto no-scrollbar shadow-xs">
         <button
@@ -458,6 +489,7 @@ export const CostingView: React.FC<CostingViewProps> = ({
                 type="button"
                 onClick={() => {
                   setEditingFormat(null);
+                  setFormatActionError('');
                   setIsEditFormatOpen(true);
                 }}
                 className="px-3 py-1.5 rounded-full bg-[#98434F] text-white text-xs font-bold shadow-xs hover:brightness-110 active:scale-95 transition-all flex items-center gap-1"
@@ -544,6 +576,7 @@ export const CostingView: React.FC<CostingViewProps> = ({
                     type="button"
                     onClick={() => {
                       setEditingFormat(fmt);
+                      setFormatActionError('');
                       setIsEditFormatOpen(true);
                     }}
                     className="px-3 py-1.5 rounded-full bg-[#FFF0F2] text-[#98434F] hover:bg-[#98434F] hover:text-white border border-[#DAC1C2]/40 text-xs font-bold transition-all flex items-center gap-1 active:scale-95 shadow-2xs"
@@ -1386,6 +1419,7 @@ export const CostingView: React.FC<CostingViewProps> = ({
             <button
               type="button"
               onClick={handleApplySuggestedPrices}
+              disabled={!formatsReady || formatsPending || simulatedFormatsImpact.length === 0}
               className="flex-1 py-3 px-4 rounded-full bg-[#98434F] text-white font-bold text-xs shadow-xs hover:brightness-110 active:scale-98 transition-all flex items-center justify-center gap-1.5"
             >
               <span className="material-symbols-outlined text-base">price_change</span>
@@ -1409,25 +1443,16 @@ export const CostingView: React.FC<CostingViewProps> = ({
       {/* Modal para Ajustar / Novo Formato de Venda */}
       <EditSalesFormatModal
         isOpen={isEditFormatOpen}
-        onClose={() => {
-          setIsEditFormatOpen(false);
-          setEditingFormat(null);
-        }}
+        onClose={() => { if (!formatsPending) closeFormatEditor(); }}
         formatToEdit={editingFormat}
-        onSave={(fmt) => {
-          if (onSaveFormat) onSaveFormat(fmt);
-          setIsEditFormatOpen(false);
-          setEditingFormat(null);
+        actionsDisabled={!formatsReady || formatsPending}
+        error={formatActionError || (!formatsReady ? 'Aguardando sincronização dos formatos.' : '')}
+        onSave={async (format) => {
+          if (await updateFormats(() => onSaveFormats([format], !editingFormat))) closeFormatEditor();
         }}
-        onDelete={
-          onDeleteFormat
-            ? (id) => {
-                onDeleteFormat(id);
-                setIsEditFormatOpen(false);
-                setEditingFormat(null);
-              }
-            : undefined
-        }
+        onDelete={async (id) => {
+          if (await updateFormats(() => onDeleteFormat(id))) closeFormatEditor();
+        }}
         currentGelatoCostPerGram={originalCostPerGram}
       />
 

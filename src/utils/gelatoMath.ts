@@ -10,6 +10,14 @@ export const formatBRL = (value?: number | null): string => {
   });
 };
 
+export function getBatchIngredientWeights(rows: Recipe['ingredients'], scale: number) {
+  const weights = new Map<string, number>();
+  for (const row of rows) {
+    weights.set(row.ingredientId, (weights.get(row.ingredientId) ?? 0) + row.weightGrams * scale);
+  }
+  return weights;
+}
+
 export const formatGrams = (grams?: number | null): string => {
   const num = typeof grams === 'number' && !isNaN(grams) ? Math.round(grams) : 0;
   return num.toLocaleString('pt-BR') + 'g';

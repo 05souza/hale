@@ -18,11 +18,6 @@ interface CatalogViewProps {
   batchLogs: ProductionBatchLog[];
   onUpdateBatchLog?: (logId: string, newRecipeName: string, newLotNumber?: string) => void;
   onDeleteBatchLog?: (logId: string) => void;
-  onProduceBatch?: (
-    recipe: Recipe,
-    producedWeightGrams: number,
-    customLot?: string
-  ) => { success: boolean; deductedCount: number; message: string; lowStockWarnings: string[] };
 }
 
 export const CatalogView: React.FC<CatalogViewProps> = ({

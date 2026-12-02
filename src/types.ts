@@ -98,6 +98,7 @@ export interface ProductionBatchLog {
   recipeId: string;
   recipeName: string;
   date: string;
+  producedAt?: number; // Unix timestamp in milliseconds
   producedWeightGrams: number;
   totalCost: number;
   costPerGram: number;
